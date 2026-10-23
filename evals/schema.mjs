@@ -20,22 +20,26 @@ export function validateManifest(manifest) {
   errors.push(...stringField(manifest, "manifestId", "$", true, LIMITS.id));
   if (!Array.isArray(manifest.arms) || !manifest.arms.length) errors.push(issue("$.arms", "must contain at least one arm"));
   else manifest.arms.forEach((arm, i) => { if (!ARMS.has(arm.id)) errors.push(issue(`$.arms[${i}].id`, "unknown arm")); if (!arm.provenance) errors.push(issue(`$.arms[${i}].provenance`, "is required")); });
+  if (!manifest.pluginApiContract || typeof manifest.pluginApiContract !== "object" || Array.isArray(manifest.pluginApiContract)) errors.push(issue("$.pluginApiContract", "must be a structured contract", "unsupported-contract"));
+  else if (!Array.isArray(manifest.pluginApiContract.operations) || typeof manifest.pluginApiContract.status !== "string") errors.push(issue("$.pluginApiContract", "must include status and operations", "unsupported-contract"));
   assertNoSecrets(manifest).forEach(path => errors.push(issue(path, "secret is not allowed", "secret")));
   return { valid: !errors.length, errors };
 }
 
 export function validateResultRow(row) {
-  const errors = [...object(row, "$"), ...knownKeys(row, new Set(["schemaVersion", "rowContractVersion", "attemptId", "pairId", "taskId", "arm", "category", "pass", "status", "error", "reason", "retryOf", "intervention", "evidence", "fixtureManifestHash", "snapshot", "provenance", "diagnostics", "seconds", "executeCodeCalls", "calls"]), "$")];
+  const errors = [...object(row, "$"), ...knownKeys(row, new Set(["schemaVersion", "rowContractVersion", "attemptId", "runId", "pairId", "scheduleId", "taskId", "arm", "category", "rep", "pass", "status", "error", "errors", "callErrors", "reason", "retryOf", "intervention", "evidence", "fixtureManifestHash", "snapshot", "provenance", "poolingGroup", "diagnostics", "seconds", "executeCodeCalls", "calls"]), "$")];
   if (!row || typeof row !== "object" || Array.isArray(row)) return { valid: false, errors };
   if (row.schemaVersion !== 2) errors.push(issue("$.schemaVersion", "must be 2", "unsupported-version"));
   if (row.rowContractVersion !== 2) errors.push(issue("$.rowContractVersion", "must be 2", "unsupported-version"));
   errors.push(...stringField(row, "attemptId", "$", true, LIMITS.id), ...stringField(row, "taskId", "$", true, LIMITS.id));
   if (!ARMS.has(row.arm)) errors.push(issue("$.arm", "unknown arm"));
   if (!STATUSES.has(row.status)) errors.push(issue("$.status", "unknown status"));
-  if (typeof row.pass !== "boolean") errors.push(issue("$.pass", "must be boolean"));
+  const terminal = row.status === "pass" || row.status === "fail";
+  if (terminal && typeof row.pass !== "boolean") errors.push(issue("$.pass", "terminal states require boolean pass"));
+  if (!terminal && row.pass !== null && typeof row.pass !== "boolean") errors.push(issue("$.pass", "non-terminal states require null or boolean pass"));
   if (row.status === "pass" && (!row.pass || !row.evidence)) errors.push(issue("$.evidence", "pass requires evidence"));
   if (row.status === "fail" && (row.pass || !row.evidence)) errors.push(issue("$.evidence", "fail requires negative evidence"));
-  if (["unavailable", "skipped", "excluded", "invalid"].includes(row.status) && row.pass) errors.push(issue("$.pass", `${row.status} cannot pass`));
+  if (["unavailable", "skipped", "excluded", "invalid"].includes(row.status) && row.pass === true) errors.push(issue("$.pass", `${row.status} cannot pass`));
   if (row.status === "excluded" && (!row.retryOf || !row.reason)) errors.push(issue("$", "excluded requires retryOf and reason"));
   assertNoSecrets(row).forEach(path => errors.push(issue(path, "secret is not allowed", "secret")));
   return { valid: !errors.length, errors };

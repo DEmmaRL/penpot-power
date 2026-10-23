@@ -30,5 +30,7 @@ export function assertTokenExport(value) {
 export function assertSnapshotComplete(snapshot) { return snapshot?.complete && snapshot.fingerprint ? ok() : fail("complete snapshot with fingerprint required"); }
 export function runAssertion(assertionId, artifact) {
   if (assertionId.endsWith(".semantic")) return assertionId === "t10.semantic" ? assertTokenExport(artifact) : assertCssSemantic(artifact, { width: /.+/, height: /.+/ });
-  return artifact?.pass === true ? ok(artifact) : fail("semantic state assertion failed", artifact);
+  const assertion = artifact?.assertions?.[assertionId] ?? artifact?.assertions?.[assertionId.split(".").pop()];
+  if (!assertion || assertion.pass !== true || !assertion.observed) return fail("closed assertion evidence is incomplete", { assertionId });
+  return ok({ assertionId, observed: assertion.observed });
 }

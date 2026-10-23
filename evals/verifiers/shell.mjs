@@ -11,7 +11,7 @@ export function verifyShellArtifact(taskId, root) {
   const artifact = artifactForTask(taskId);
   try {
     const content = readFileSync(join(root, artifact.path), "utf8");
-    const result = artifact.kind === "json" ? assertTokenExport(JSON.parse(content)) : assertCssSemantic(content, { width: /\\b400(?:px)?\\b/, height: /\\b300(?:px)?\\b/ });
+    const result = artifact.kind === "json" ? assertTokenExport(JSON.parse(content)) : assertCssSemantic(content, { width: /\b400(?:px)?\b/, height: /\b300(?:px)?\b/ });
     return { id: artifact.id, taskId: String(taskId).toUpperCase(), status: result.pass ? "pass" : "fail", pass: result.pass, evidence: result };
   } catch (error) { return { id: artifact.id, taskId: String(taskId).toUpperCase(), status: "fail", pass: false, evidence: { message: error.message } }; }
 }

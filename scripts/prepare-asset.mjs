@@ -109,40 +109,88 @@ export function parseImageHeader(buf) {
   return null;
 }
 
+function validRemoteImage(value) {
+  try {
+    const url = new URL(value);
+    const hostname = url.hostname.toLowerCase();
+    if (url.protocol !== "https:" || url.username || url.password || url.port && url.port !== "443" || url.search || url.hash) return false;
+    if (hostname === "localhost" || hostname.endsWith(".local") || hostname.endsWith(".internal")) return false;
+    if (/^(127\.|10\.|192\.168\.|169\.254\.|224\.|0\.)/.test(hostname) || /^172\.(?:1[6-9]|2\\d|3[01])\./.test(hostname) || hostname === "::1" || hostname.startsWith("fc") || hostname.startsWith("fd") || hostname.startsWith("fe80:")) return false;
+    return true;
+  } catch { return false; }
+}
+
+function parseSvgAttributes(source) {
+  const attrs = [];
+  let offset = 0;
+  while (offset < source.length) {
+    while (/\s/.test(source[offset] || "")) offset++;
+    if (offset >= source.length || source[offset] === "/") { if (source.slice(offset).replace(/\s/g, "")) throw new Error("Invalid SVG: malformed tag."); break; }
+    const name = source.slice(offset).match(/^([:\w.-]+)/)?.[1];
+    if (!name) throw new Error("Invalid SVG: malformed attribute.");
+    offset += name.length;
+    while (/\s/.test(source[offset] || "")) offset++;
+    if (source[offset] !== "=") throw new Error(`Invalid SVG: attribute "${name}" must have a value.`);
+    offset++;
+    while (/\s/.test(source[offset] || "")) offset++;
+    const quote = source[offset] === '"' || source[offset] === "'" ? source[offset++] : null;
+    const pattern = quote ? new RegExp(`^([^${quote}]*)${quote}`) : /^([^\s"'`=<>]+)/;
+    const match = source.slice(offset).match(pattern);
+    if (!match) throw new Error(`Invalid SVG: malformed value for "${name}".`);
+    attrs.push([name, match[1]]);
+    offset += match[0].length;
+  }
+  return attrs;
+}
+
 export function cleanSvgMarkup(svgText, options = {}) {
   if (typeof svgText !== "string") throw new Error("Invalid SVG: input must be text.");
   const strict = options.strict === true;
-  if (strict && /<!DOCTYPE|<!ENTITY|&(?:[a-z]+|#\d+);/i.test(svgText)) throw new Error("Invalid SVG: DOCTYPE and entities are not allowed.");
-  const cleaned = svgText
-    .replace(/^\uFEFF/, "")
-    .replace(/<\?xml[\s\S]*?\?>/gi, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .trim();
-
-  if (!/<svg[\s>]/i.test(cleaned)) throw new Error("Invalid SVG: missing <svg> root element.");
+  const allowRemoteImages = options.allowRemoteImages === true;
+  if (strict && /<!DOCTYPE|<!ENTITY|<\!|<\?|&(?:[a-z]+|#\d+);/i.test(svgText)) throw new Error("Invalid SVG: DOCTYPE and entities are not allowed.");
+  const cleaned = svgText.replace(/^\uFEFF/, "").replace(/<\?xml[\s\S]*?\?>/gi, "").replace(/<!--[\s\S]*?-->/g, "").trim();
+  if (!/<svg(?:\s|>)/i.test(cleaned)) throw new Error("Invalid SVG: missing <svg> root element.");
+  let hasExternalImages = false;
   if (strict) {
-    if (/<(?:foreignObject|script|iframe|object|embed|use)\b/i.test(cleaned)) throw new Error("Invalid SVG: forbidden element.");
-    if (/\bon[a-z]+\s*=|(?:href|src|style)\s*=\s*["'][^"']*(?:javascript:|data:|https?:|\/\/|url\(|#)/i.test(cleaned) || /url\(|javascript:|data:/i.test(cleaned)) throw new Error("Invalid SVG: external or executable reference.");
-    const allowed = new Set(["svg", "g", "path", "circle", "ellipse", "rect", "line", "polyline", "polygon", "defs", "linearGradient", "radialGradient", "stop", "title", "desc"]);
-    for (const match of cleaned.matchAll(/<\/?([A-Za-z][\w:.-]*)\b/g)) {
-      const element = match[1].split(":").pop();
-      if (!allowed.has(element)) throw new Error(`Invalid SVG: element "${element}" is not allowed.`);
+    const allowed = new Set(["svg", "g", "path", "circle", "ellipse", "rect", "line", "polyline", "polygon", "defs", "lineargradient", "radialgradient", "stop", "title", "desc", "image"]);
+    const allowedAttributes = new Set(["xmlns", "xmlns:xlink", "width", "height", "viewbox", "fill", "stroke", "stroke-width", "fill-opacity", "stroke-opacity", "opacity", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "points", "transform", "id", "class", "offset", "stop-color", "stop-opacity", "version", "preserveaspectratio", "href", "xlink:href"]);
+    const stack = [];
+    const tags = [...cleaned.matchAll(/<([^>]*)>/g)];
+    if (!tags.length || tags[0][1].trim().match(/^\/?\s*svg\b/i) === null) throw new Error("Invalid SVG: root must be <svg>.");
+    let cursor = 0;
+    for (const match of tags) {
+      if (cleaned.slice(cursor, match.index).trim()) throw new Error("Invalid SVG: text outside SVG elements is not allowed.");
+      cursor = match.index + match[0].length;
+      const body = match[1].trim();
+      if (!body || body.startsWith("!") || body.startsWith("?")) throw new Error("Invalid SVG: malformed declaration.");
+      const closing = body.startsWith("/");
+      const selfClosing = /\/\s*$/.test(body);
+      const tagBody = body.replace(/^\/\s*/, "").replace(/\/\s*$/, "").trim();
+      const name = tagBody.match(/^([A-Za-z][\w:.-]*)/)?.[1];
+      if (!name) throw new Error("Invalid SVG: malformed element.");
+      const element = name.split(":").pop().toLowerCase();
+      if (!allowed.has(element) || (element === "image" && !allowRemoteImages)) throw new Error(`Invalid SVG: element "${name}" is not allowed.`);
+      if (closing) { if (selfClosing || stack.pop() !== element) throw new Error("Invalid SVG: mismatched closing element."); continue; }
+      const attrs = parseSvgAttributes(tagBody.slice(name.length));
+      for (const [rawName, value] of attrs) {
+        const attr = rawName.toLowerCase();
+        if (!allowedAttributes.has(attr) || attr.startsWith("on") || ["src", "style"].includes(attr) || (attr === "href" || attr === "xlink:href") && element !== "image") throw new Error(`Invalid SVG: attribute "${rawName}" is not allowed.`);
+        if (/url\(|javascript:|data:|file:/i.test(value)) throw new Error("Invalid SVG: unsafe CSS or URI reference.");
+        if ((attr === "href" || attr === "xlink:href") && !validRemoteImage(value)) throw new Error("Invalid SVG: remote image URL is not an approved HTTPS reference.");
+        if ((attr === "href" || attr === "xlink:href") && element === "image") hasExternalImages = true;
+      }
+      if (element === "image" && !attrs.some(([attr]) => ["href", "xlink:href"].includes(attr.toLowerCase()))) throw new Error("Invalid SVG: image requires an HTTPS reference.");
+      if (!selfClosing) stack.push(element);
     }
-    const allowedAttributes = new Set(["xmlns", "xmlns:xlink", "width", "height", "viewbox", "fill", "stroke", "stroke-width", "fill-opacity", "stroke-opacity", "opacity", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "points", "transform", "id", "class", "offset", "stop-color", "stop-opacity", "version"]);
-    for (const match of cleaned.matchAll(/\s([:\w-]+)\s*=\s*["']([^"']*)["']/g)) {
-      const attr = match[1].toLowerCase();
-      if (!allowedAttributes.has(attr) || attr.startsWith("on") || ["href", "xlink:href", "src", "style"].includes(attr)) throw new Error(`Invalid SVG: attribute "${match[1]}" is not allowed.`);
-      if (/url\(|javascript:|data:/i.test(match[2])) throw new Error("Invalid SVG: unsafe CSS or URI reference.");
-    }
+    if (cleaned.slice(cursor).trim() || stack.length) throw new Error("Invalid SVG: incomplete SVG element tree.");
   }
-
+  if (!strict) hasExternalImages = /<image\b[^>]*(?:href|xlink:href)\s*=\s*["']https?:\/\//i.test(cleaned);
   const svgOpenTag = cleaned.match(/<svg[^>]*>/i)?.[0] || "";
   const widthMatch = svgOpenTag.match(/\bwidth=["']([0-9.]+)(?:px)?["']/i);
   const heightMatch = svgOpenTag.match(/\bheight=["']([0-9.]+)(?:px)?["']/i);
   const viewBoxMatch = svgOpenTag.match(/\bviewBox=["']\s*[-0-9.]+\s+[-0-9.]+\s+([0-9.]+)\s+([0-9.]+)\s*["']/i);
   const width = widthMatch ? Number(widthMatch[1]) : viewBoxMatch ? Number(viewBoxMatch[1]) : null;
   const height = heightMatch ? Number(heightMatch[1]) : viewBoxMatch ? Number(viewBoxMatch[2]) : null;
-  const hasExternalImages = /<image\b[^>]*(?:href|xlink:href)=["']https?:\/\//i.test(cleaned);
   return { svg: cleaned, width, height, hasExternalImages };
 }
 
@@ -156,7 +204,7 @@ export function prepareAsset(filePath, options = {}) {
 
   if (ext === ".svg") {
     const rawSvg = readFileSync(filePath, "utf8");
-    const { svg, width, height, hasExternalImages } = cleanSvgMarkup(rawSvg, { strict: true });
+    const { svg, width, height, hasExternalImages } = cleanSvgMarkup(rawSvg, { strict: true, allowRemoteImages: options.allowRemoteImages === true });
     const svgBytes = Buffer.byteLength(svg, "utf8");
     if (svgBytes > MAX_INLINE_BYTES) throw new Error(`Asset "${assetName}" exceeds the 15 KB remote MCP base64 ceiling.`);
     const createCall = hasExternalImages
@@ -271,7 +319,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [filePath] = nonFlags;
 
   if (!filePath) {
-    console.error("Usage: node scripts/prepare-asset.mjs <file> [--js | --json] [--name=NAME] [--x=N] [--y=N] [--width=N] [--height=N] [--downscale]");
+    console.error("Usage: node scripts/prepare-asset.mjs <file> [--js | --json] [--name=NAME] [--x=N] [--y=N] [--width=N] [--height=N] [--downscale] [--allow-remote-images]");
     process.exit(2);
   }
 
@@ -286,7 +334,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     y: getFlagVal("--y"),
     width: getFlagVal("--width"),
     height: getFlagVal("--height"),
-    downscale: flags.includes("--downscale")
+    downscale: flags.includes("--downscale"),
+    allowRemoteImages: flags.includes("--allow-remote-images")
   });
 
   if (flags.includes("--json")) {

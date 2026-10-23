@@ -2,19 +2,20 @@
   "sourceVersion": 1,
   "targetVersion": 2,
   "hashAlgorithm": "sha256-canonical-json",
+  "contractHashAlgorithm": "sha256-json-verifier-contract",
   "tasks": {
-    "T01": { "v1Hash": "8dde6bca0e94a47a40af28074414bef6aae8a5a6206307546388f165139c1f6b", "verifierId": "task.t01" },
-    "T02": { "v1Hash": "4e483af7de04b95d7315fd09e9e48e4aaf1921f104543206a60fe28e4497139f", "verifierId": "task.t02" },
-    "T03": { "v1Hash": "421b80eb254af4ccc05f78662a720fe11639f7542a40a9dc4da7a4e1d8e73202", "verifierId": "task.t03" },
-    "T04": { "v1Hash": "0071566af99cb13698b1ccb703439c5bec2d639085462d221a2ea6cbe536594c", "verifierId": "task.t04" },
-    "T05": { "v1Hash": "9fe9bb6ba5b3e9c30fc44c0fca73dab74c12718bd89adfa0b7d1886a254f6826", "verifierId": "task.t05" },
-    "T06": { "v1Hash": "747b8c07151101f20c24837bd19543292fad8e7a8b298649c8b5c4efcc3da0e6", "verifierId": "task.t06" },
-    "T07": { "v1Hash": "6f8b22d4208c096de21f55b5feff77fa7a8e6f79cdee050ce01e9092eff9af3a", "verifierId": "task.t07" },
-    "T08": { "v1Hash": "c0b443033459b3dfcc8733b333be683d5365e6618e3ca0cbe016d3143df14e98", "verifierId": "task.t08" },
-    "T09": { "v1Hash": "737feda4c89eba695adc6ef0960a9e106f5a61833dde720b39f34f806e3d27fb", "verifierId": "task.t09" },
-    "T10": { "v1Hash": "4cdf2dbaf1d1d13a8884d2747c1a476cc474e1398d2fe62d9bf0cbc629dbd3ab", "verifierId": "task.t10" },
-    "T11": { "v1Hash": "fd63bb5682e57baa9e3fd3a05c18f5673c15608cdc1c561acf70189a74f13842", "verifierId": "task.t11" },
-    "T12": { "v1Hash": "ff415453d05173e2d780bef714a20c0f1aafadccf9c505bf4fecab82d9419f97", "verifierId": "task.t12" },
-    "T13": { "v1Hash": "3de3a480791dea4a812464e35916ac1146471deb2f7c82ed5245f97b903fa350", "verifierId": "task.t13" }
+    "T01": { "v1Hash": "8dde6bca0e94a47a40af28074414bef6aae8a5a6206307546388f165139c1f6b", "v2Hash": "f977ec9d64f5f49134a3eb99c6bc42eede19bf3bee033013bfb0265a12bf878f", "target": { "verifierId": "task.t01", "verifierVersion": 2, "assertions": ["t01.state"] } },
+    "T02": { "v1Hash": "4e483af7de04b95d7315fd09e9e48e4aaf1921f104543206a60fe28e4497139f", "v2Hash": "b234844118b377b683840f53eec967fdfdb52baa4e42128d1bf6f471d63b9c41", "target": { "verifierId": "task.t02", "verifierVersion": 2, "assertions": ["t02.state"] } },
+    "T03": { "v1Hash": "421b80eb254af4ccc05f78662a720fe11639f7542a40a9dc4da7a4e1d8e73202", "v2Hash": "7d2f00c1d0e43247887a48895fd543650aac33b4e5355fda95d0b751e712c45c", "target": { "verifierId": "task.t03", "verifierVersion": 2, "assertions": ["t03.state"] } },
+    "T04": { "v1Hash": "0071566af99cb13698b1ccb703439c5bec2d639085462d221a2ea6cbe536594c", "v2Hash": "06c0d28fba0861d16b5d7c9c78b0db561e5eafc988a513906cec4715390559b8", "target": { "verifierId": "task.t04", "verifierVersion": 2, "assertions": ["t04.state"] } },
+    "T05": { "v1Hash": "9fe9bb6ba5b3e9c30fc44c0fca73dab74c12718bd89adfa0b7d1886a254f6826", "v2Hash": "b9d0d60dd6f2b03310409d38f459263cb21005efcfd86fa707c24eb02ae2aba9", "target": { "verifierId": "task.t05", "verifierVersion": 2, "assertions": ["t05.state"] } },
+    "T06": { "v1Hash": "747b8c07151101f20c24837bd19543292fad8e7a8b298649c8b5c4efcc3da0e6", "v2Hash": "2fe9b0fdc929cfad9cc3320daf513f36bf8721de5bc24e2a4f1a42db94c5f763", "target": { "verifierId": "task.t06", "verifierVersion": 2, "assertions": ["t06.state"] } },
+    "T07": { "v1Hash": "6f8b22d4208c096de21f55b5feff77fa7a8e6f79cdee050ce01e9092eff9af3a", "v2Hash": "31034e1b1116b3fd30a4d87e298e024c143ba969254d9ec92bf75bdff21749b6", "target": { "verifierId": "task.t07", "verifierVersion": 2, "assertions": ["t07.state"] } },
+    "T08": { "v1Hash": "c0b443033459b3dfcc8733b333be683d5365e6618e3ca0cbe016d3143df14e98", "v2Hash": "f32bd4685b1b148ba695f90843c10c042cf77bc4a2b46610280674e80014fc2a", "target": { "verifierId": "task.t08", "verifierVersion": 2, "assertions": ["t08.state"] } },
+    "T09": { "v1Hash": "737feda4c89eba695adc6ef0960a9e106f5a61833dde720b39f34f806e3d27fb", "v2Hash": "76681c8dff26d4004411c56ec17485cfb6fd5914f3104249ce1de94db4c56458", "target": { "verifierId": "task.t09", "verifierVersion": 2, "assertions": ["t09.state"] } },
+    "T10": { "v1Hash": "4cdf2dbaf1d1d13a8884d2747c1a476cc474e1398d2fe62d9bf0cbc629dbd3ab", "v2Hash": "def0aab48323aeaf83f7d97815c2caf2faa4440b21684b6f50b704b8d836b5eb", "target": { "verifierId": "task.t10", "verifierVersion": 2, "assertions": ["t10.semantic"] } },
+    "T11": { "v1Hash": "fd63bb5682e57baa9e3fd3a05c18f5673c15608cdc1c561acf70189a74f13842", "v2Hash": "c0655aa44f3e3737c8455da7782997e5c79af6be7c9cae3db242b133f48029e1", "target": { "verifierId": "task.t11", "verifierVersion": 2, "assertions": ["t11.semantic"] } },
+    "T12": { "v1Hash": "ff415453d05173e2d780bef714a20c0f1aafadccf9c505bf4fecab82d9419f97", "v2Hash": "93b0a95446062a80946fd4070632cb173e992de07436ab9a811001aa55cb270a", "target": { "verifierId": "task.t12", "verifierVersion": 2, "assertions": ["t12.state"] } },
+    "T13": { "v1Hash": "3de3a480791dea4a812464e35916ac1146471deb2f7c82ed5245f97b903fa350", "v2Hash": "97b27432dbcf2f6d3452ef25b4694a7bdb2ed798b1630fbf5fb5816e1fb9eb1d", "target": { "verifierId": "task.t13", "verifierVersion": 2, "assertions": ["t13.state"] } }
   }
 }
