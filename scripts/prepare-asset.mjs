@@ -109,33 +109,41 @@ export function parseImageHeader(buf) {
   return null;
 }
 
-export function cleanSvgMarkup(svgText) {
+export function cleanSvgMarkup(svgText, options = {}) {
+  if (typeof svgText !== "string") throw new Error("Invalid SVG: input must be text.");
+  const strict = options.strict === true;
+  if (strict && /<!DOCTYPE|<!ENTITY|&(?:[a-z]+|#\d+);/i.test(svgText)) throw new Error("Invalid SVG: DOCTYPE and entities are not allowed.");
   const cleaned = svgText
     .replace(/^\uFEFF/, "")
     .replace(/<\?xml[\s\S]*?\?>/gi, "")
-    .replace(/<!DOCTYPE[\s\S]*?>/gi, "")
     .replace(/<!--[\s\S]*?-->/g, "")
     .trim();
 
-  if (!/<svg[\s>]/i.test(cleaned)) {
-    throw new Error("Invalid SVG: missing <svg> root element.");
+  if (!/<svg[\s>]/i.test(cleaned)) throw new Error("Invalid SVG: missing <svg> root element.");
+  if (strict) {
+    if (/<(?:foreignObject|script|iframe|object|embed|use)\b/i.test(cleaned)) throw new Error("Invalid SVG: forbidden element.");
+    if (/\bon[a-z]+\s*=|(?:href|src|style)\s*=\s*["'][^"']*(?:javascript:|data:|https?:|\/\/|url\(|#)/i.test(cleaned) || /url\(|javascript:|data:/i.test(cleaned)) throw new Error("Invalid SVG: external or executable reference.");
+    const allowed = new Set(["svg", "g", "path", "circle", "ellipse", "rect", "line", "polyline", "polygon", "defs", "linearGradient", "radialGradient", "stop", "title", "desc"]);
+    for (const match of cleaned.matchAll(/<\/?([A-Za-z][\w:.-]*)\b/g)) {
+      const element = match[1].split(":").pop();
+      if (!allowed.has(element)) throw new Error(`Invalid SVG: element "${element}" is not allowed.`);
+    }
+    const allowedAttributes = new Set(["xmlns", "xmlns:xlink", "width", "height", "viewbox", "fill", "stroke", "stroke-width", "fill-opacity", "stroke-opacity", "opacity", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "points", "transform", "id", "class", "offset", "stop-color", "stop-opacity", "version"]);
+    for (const match of cleaned.matchAll(/\s([:\w-]+)\s*=\s*["']([^"']*)["']/g)) {
+      const attr = match[1].toLowerCase();
+      if (!allowedAttributes.has(attr) || attr.startsWith("on") || ["href", "xlink:href", "src", "style"].includes(attr)) throw new Error(`Invalid SVG: attribute "${match[1]}" is not allowed.`);
+      if (/url\(|javascript:|data:/i.test(match[2])) throw new Error("Invalid SVG: unsafe CSS or URI reference.");
+    }
   }
 
   const svgOpenTag = cleaned.match(/<svg[^>]*>/i)?.[0] || "";
   const widthMatch = svgOpenTag.match(/\bwidth=["']([0-9.]+)(?:px)?["']/i);
   const heightMatch = svgOpenTag.match(/\bheight=["']([0-9.]+)(?:px)?["']/i);
   const viewBoxMatch = svgOpenTag.match(/\bviewBox=["']\s*[-0-9.]+\s+[-0-9.]+\s+([0-9.]+)\s+([0-9.]+)\s*["']/i);
-
   const width = widthMatch ? Number(widthMatch[1]) : viewBoxMatch ? Number(viewBoxMatch[1]) : null;
   const height = heightMatch ? Number(heightMatch[1]) : viewBoxMatch ? Number(viewBoxMatch[2]) : null;
   const hasExternalImages = /<image\b[^>]*(?:href|xlink:href)=["']https?:\/\//i.test(cleaned);
-
-  return {
-    svg: cleaned,
-    width,
-    height,
-    hasExternalImages
-  };
+  return { svg: cleaned, width, height, hasExternalImages };
 }
 
 export function prepareAsset(filePath, options = {}) {
@@ -148,7 +156,9 @@ export function prepareAsset(filePath, options = {}) {
 
   if (ext === ".svg") {
     const rawSvg = readFileSync(filePath, "utf8");
-    const { svg, width, height, hasExternalImages } = cleanSvgMarkup(rawSvg);
+    const { svg, width, height, hasExternalImages } = cleanSvgMarkup(rawSvg, { strict: true });
+    const svgBytes = Buffer.byteLength(svg, "utf8");
+    if (svgBytes > MAX_INLINE_BYTES) throw new Error(`Asset "${assetName}" exceeds the 15 KB remote MCP base64 ceiling.`);
     const createCall = hasExternalImages
       ? `await penpot.createShapeFromSvgWithImages(${JSON.stringify(svg)})`
       : `penpot.createShapeFromSvg(${JSON.stringify(svg)})`;
@@ -182,6 +192,10 @@ export function prepareAsset(filePath, options = {}) {
 
   let buf = readFileSync(filePath);
   let downscaled = false;
+
+  if (buf.length > MAX_INLINE_BYTES && options.downscale && process.platform !== "darwin") {
+    throw new Error("unsupported-platform: --downscale is macOS-only (darwin).");
+  }
 
   if (buf.length > MAX_INLINE_BYTES && options.downscale && process.platform === "darwin") {
     const tmpFile = join(tmpdir(), `penpot-asset-${ process.pid }-${ Date.now() }.jpg`);

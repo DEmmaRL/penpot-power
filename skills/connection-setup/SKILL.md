@@ -140,6 +140,8 @@ Both `penpot-local` and `penpot-remote` expose the official Penpot Plugin API to
 
 Kiro namespaces these per server profile (e.g. `penpot-local:execute_code` vs `penpot-remote:execute_code`). Select the tool matching the user's active environment.
 
+Both profiles expose the Penpot Plugin API. For reusable read-only diagnostics, use the repository source `node scripts/runtime-helpers.mjs`; skills must call the generated `storage.helpers` API rather than embedding helper bodies.
+
 ## Guardrails
 
 - **Page Guard:** Always verify `penpot.currentPage.name` before applying edits.

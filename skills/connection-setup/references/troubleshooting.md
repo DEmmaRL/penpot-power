@@ -15,6 +15,8 @@ Reference for the `connection-setup` skill. Remote (hosted) MCP server mode.
 | Browser blocks the connection | Chromium private-network / local restrictions (mostly local mode) | Allow local network access, or use Firefox. (Primarily affects local mode.) |
 | Weak/garbled design results | Underpowered model | Use a capable vision-language model; design tasks need visual inspection. |
 
+Use `node scripts/runtime-helpers.mjs` as the single source for read-only health checks when a local contract probe is needed. Live connection evidence remains separate and requires explicit credentials/session; do not simulate it.
+
 ## Diagnostic Healthcheck Snippet
 
 Run this in `execute_code` before any operations or immediately after any failure:

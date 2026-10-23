@@ -1,0 +1,10 @@
+import { parseCsvObjects } from "./csv.mjs";
+import { validateResultRow } from "./schema.mjs";
+
+const aliases = { task: "taskId", arm: "arm", pass: "pass", status: "status", retry: "retryOf" };
+function legacyRow(row, index) { const out = { schemaVersion: 2, rowContractVersion: 2, attemptId: `legacy-${index + 1}`, taskId: row.taskId || row.task || "", arm: row.arm || "", pass: /^(true|1|yes|pass)$/i.test(String(row.pass || "")), status: /^(true|1|yes|pass)$/i.test(String(row.pass || "")) ? "pass" : "fail", evidence: { legacy: true }, diagnostics: ["incompleteManifest"] }; if (row.retryOf || row.retry) out.retryOf = row.retryOf || row.retry; return out; }
+export function readJsonl(text) { return String(text).split(/\r?\n/).filter(Boolean).map((line, i) => { let row; try { row = JSON.parse(line); } catch (error) { return { valid: false, errors: [{ path: `$[${i}]`, message: "invalid JSON" }] }; } const result = validateResultRow(row); return result.valid ? { valid: true, row } : { valid: false, row, errors: result.errors }; }); }
+export function readCsv(text) { return parseCsvObjects(text).map((row, i) => { const mapped = Object.fromEntries(Object.entries(row).map(([key, value]) => [aliases[key] || key, value])); return { valid: true, row: legacyRow(mapped, i) }; }); }
+export function readResults(text, format = "auto") { const selected = format === "csv" || (format === "auto" && !String(text).trimStart().startsWith("{")) ? readCsv(text) : readJsonl(text); return { rows: selected, incompleteManifest: selected.some(r => r.row?.diagnostics?.includes("incompleteManifest")), invalid: selected.filter(r => !r.valid) }; }
+export function selectCanonicalAttempts(rows) { const valid = rows.filter(item => item.valid).map(item => item.row); const superseded = new Set(valid.filter(r => r.retryOf).map(r => r.retryOf)); return valid.filter(r => !superseded.has(r.attemptId) && r.status !== "excluded"); }
+export function stringifyJsonl(rows) { return rows.map(row => JSON.stringify(row)).join("\n") + (rows.length ? "\n" : ""); }

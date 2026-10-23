@@ -340,25 +340,33 @@ export function installRuntimeHelpers(penpot, penpotUtils, storage) {
   return helpers;
 }
 
+const RUNTIME_CALLS = Object.freeze({
+  healthcheck: "healthcheck()",
+  audit: "auditPage()",
+  dtcg: "exportTokensDtcg()",
+  sets: "exportTokensRawSets()",
+  nextBoard: "nextBoardPosition()"
+});
+
 export function getRuntimeHelpersBootstrapCode(callExpr = null) {
   const fnSource = installRuntimeHelpers.toString();
   const base = `(${fnSource})(penpot, penpotUtils, storage);`;
-  if (!callExpr) {
-    return `${base}\nreturn { installed: Object.keys(storage.helpers) };`;
+  if (!callExpr) return `${base}\nreturn { installed: Object.keys(storage.helpers) };`;
+  if (!Object.values(RUNTIME_CALLS).includes(callExpr)) {
+    throw new Error(`Unsupported runtime helper call. Use one of: ${Object.keys(RUNTIME_CALLS).join(", ")}.`);
   }
-  return `${base}\nreturn storage.helpers.${callExpr};`;
+  return `${base}\nreturn storage.helpers.${Object.entries(RUNTIME_CALLS).find(([, expr]) => expr === callExpr)[0]}();`;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const callFlag = process.argv.slice(2).find(a => a.startsWith("--call="));
-  const callMap = {
-    healthcheck: "healthcheck()",
-    audit: "auditPage()",
-    dtcg: "exportTokensDtcg()",
-    sets: "exportTokensRawSets()",
-    nextBoard: "nextBoardPosition()"
-  };
-  const key = callFlag ? callFlag.split("=")[1] : null;
-  const expr = key ? callMap[key] || key : null;
-  process.stdout.write(getRuntimeHelpersBootstrapCode(expr) + "\n");
+  const key = callFlag ? callFlag.slice("--call=".length) : null;
+  try {
+    const expr = key ? RUNTIME_CALLS[key] : null;
+    if (key && !expr) throw new Error(`Unsupported --call "${key}". Allowed: ${Object.keys(RUNTIME_CALLS).join(", ")}`);
+    process.stdout.write(getRuntimeHelpersBootstrapCode(expr) + "\n");
+  } catch (error) {
+    process.stderr.write(`${error.message}\n`);
+    process.exit(2);
+  }
 }

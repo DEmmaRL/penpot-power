@@ -8,6 +8,9 @@ import { readFileSync } from "node:fs";
 import { execSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { generateFixtureResetCodeV2 } from "../evals/fixture-code.mjs";
+
+export { generateFixtureResetCodeV2 };
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const tasksPath = join(rootDir, "evals/tasks.json");

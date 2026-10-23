@@ -19,6 +19,8 @@
     "tokens:import": "node scripts/css-to-tokens.mjs",
     "asset:prepare": "node scripts/prepare-asset.mjs",
     "eval:schedule": "node evals/schedule.mjs",
-    "eval:harness": "node scripts/eval-harness.mjs"
+    "eval:harness": "node scripts/eval-harness.mjs",
+    "validate": "node scripts/validate-repo.mjs",
+    "smoke": "node scripts/smoke-clis.mjs"
   }
 }

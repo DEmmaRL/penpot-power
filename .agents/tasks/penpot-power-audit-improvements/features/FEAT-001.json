@@ -1,0 +1,31 @@
+{
+  "id": "FEAT-001",
+  "type": "refactor",
+  "description": "Construir la base contractual y segura v2 sin romper las APIs legacy: schemas ejecutables para manifests/resultados/tasks/snapshots, CSV compatible y JSONL canónico, redacción, arms/provenance, reset protegido, fuente única de runtime helpers, validación de tokens --check y política SVG/SSRF explícita. Incluye los 12 fixes del gate de diseño; el reset legacy y los comandos actuales se conservan mediante adapters documentados.",
+  "status": "completed",
+  "steps": [
+    "Crear evals/schema.mjs, canonical-json.mjs, redaction.mjs, arms.mjs, manifest.mjs, csv.mjs, results.mjs y snapshot.mjs con tipos, campos obligatorios/opcionales, enums, límites de longitud/número, unknown-key policy, relaciones de versiones, hashes y safeDiagnostic; definir pluginApiContract/probe read-only como evidencia local/live separada.",
+    "Crear evals/fixture-code.mjs y ampliar scripts/eval-harness.mjs sólo con el API V2 de setup/record/compatibilidad necesario para usar generateFixtureResetCodeV2; exigir expectedPageId, recipeVersion, fixtureManifestHash y expectedFingerprint, preflight sin mutación y partial_failure ante error después de mutar, dejando generateFixtureResetCode() sin cambios semánticos.",
+    "Crear scripts/token-validation.mjs y añadir --check a scripts/tokens-to-css.mjs y scripts/css-to-tokens.mjs con contrato fijo de tipos/unidades/aliases/colisiones/sets y códigos 0/2/3/4/5; endurecer scripts/runtime-helpers.mjs con allowlist exacta de cinco llamadas y actualizar skills para quitar cuerpos duplicados.",
+    "Endurecer scripts/prepare-asset.mjs con tokenizer/allowlist SVG nativa estricta, límites y rechazo no silencioso de referencias peligrosas; mantener 15 KiB y declarar --downscale macOS-only con diagnóstico estable fuera de Darwin. El modo remoto opt-in no se presentará como garantía SSRF: una referencia externa requiere revisión live explícita y no genera automáticamente una llamada insegura; mantener rutas locales/HTTPS separadas.",
+    "Añadir las suites de contrato bajo scripts/test/ para schema, CSV, manifest/provenance, fixture-code, runtime-cli-security, security y tokens-check, además de ampliar las suites actuales con regresiones de APIs legacy y entradas inválidas."
+  ],
+  "acceptance_criteria": [
+    "Los manifests, filas JSONL/CSV, snapshots, fixtures y diagnósticos rechazan versiones/campos/estados incompatibles con errores saneados y rutas concretas; ninguna salida contiene claves, Authorization, userToken, URLs completas o código execute_code.",
+    "El parser CSV soporta comillas, comas, campos vacíos y CRLF; los CSV actuales se leen mediante aliases A/B/C y se marcan incompletos cuando no hay manifest; JSONL v2 es el formato canónico nuevo.",
+    "generateFixtureResetCode() conserva el contrato legacy probado; V2 no muta página equivocada, parcial o ambigua, valida receta/fingerprint/hash antes de mutar y reporta partial_failure si una mutación falla.",
+    "Las cinco skills referencian scripts/runtime-helpers.mjs y sólo conservan interpretación, precondiciones, guardrails y decisiones específicas; no contienen implementaciones completas duplicadas de auditoría/exportación/posicionamiento.",
+    "SVG peligroso, remote reference no aprobado, alias/ciclo/colisión/tipo/unidad inválidos y --check no válido fallan localmente con código estable; --check válido devuelve 0, no escribe archivo, no contacta Penpot y no muta entrada.",
+    "Node >=18, zero runtime dependencies, npm test y todos los comandos npm existentes siguen operativos."
+  ],
+  "verification": [
+    "node --test scripts/test/eval-schema.test.mjs scripts/test/eval-csv.test.mjs scripts/test/manifest-provenance.test.mjs scripts/test/fixture-code.test.mjs scripts/test/runtime-cli-security.test.mjs scripts/test/security.test.mjs scripts/test/tokens-check.test.mjs",
+    "npm test",
+    "node scripts/tokens-to-css.mjs --check scripts/test/tokens-export.sample.json",
+    "node scripts/css-to-tokens.mjs --check scripts/test/tokens-export.sample.json --dtcg",
+    "node scripts/prepare-asset.mjs evals/fixtures/icon.svg --json",
+    "La suite focalizada debe cubrir también el wrapper legacy, códigos 2/3/4/5, inyección de --call, SVG con namespaces/entidades/CSS url()/data:/javascript:/event handlers/foreignObject y downscale fuera de macOS."
+  ],
+  "blocked_reason": null,
+  "findings": "Implementado FEAT-001 sin llamadas live ni credenciales: contratos v2 ejecutables en evals/schema.mjs, canonical-json.mjs, redaction.mjs, arms.mjs, manifest.mjs, csv.mjs, results.mjs, snapshot.mjs y fixture-code.mjs; createReadOnlyProbe/pluginApiContract mantienen la frontera local/live explícita. generateFixtureResetCode() legacy no cambió; generateFixtureResetCodeV2 exige página, receta, hash y fingerprint, hace preflight sin mutación y devuelve partial_failure después de mutar. runtime-helpers.mjs acepta sólo healthcheck/audit/dtcg/sets/nextBoard y el CLI rechaza inyección con código 2. token-validation.mjs integra --check sin escritura/contacto y códigos 0/2/3/4/5. prepare-asset.mjs aplica allowlist SVG estricta sólo en prepareAsset, rechaza entidades/referencias event handlers/foreignObject/CSS inseguro y declara unsupported-platform para --downscale fuera de Darwin; las referencias remotas no generan llamadas inseguras. Evidencia real ejecutada: focused node --test de 16/16; npm test 54/54; node scripts/tokens-to-css.mjs --check scripts/test/tokens-export.sample.json => valid, código 0; node scripts/css-to-tokens.mjs --check scripts/test/tokens-export.sample.json --dtcg => valid, código 0; node scripts/prepare-asset.mjs evals/fixtures/icon.svg --json => SVG local válido 207 bytes sin referencia externa; npm run validate => Repository contract validation passed; npm run smoke => CLI smoke validation passed. FEAT-002 debe consumir JSONL v2 como formato nuevo, usar incompleteManifest al leer CSV legacy y mantener local-mcp separado de official; no existe evidencia live de Plugin API, MCP, AI Kit, uploads ni SSRF."
+}

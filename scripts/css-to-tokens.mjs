@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { extractTokens } from "./tokens-to-css.mjs";
+import { validateTokens, validationExitCode, validationMessage } from "./token-validation.mjs";
 
 const DTCG_TYPE_MAP = {
   color: "color",
@@ -349,8 +350,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const nonFlags = args.filter(a => !a.startsWith("--"));
   const [inputPath, outputPath] = nonFlags;
 
-  if (!inputPath) {
-    console.error("Usage: node scripts/css-to-tokens.mjs <input.css|tokens.json> [output] [--dtcg | --penpot-js] [--set-name=\"Project Tokens\"]");
+  if (!inputPath || flags.some(flag => !["--check", "--dtcg", "--penpot-js"].includes(flag) && !flag.startsWith("--set-name="))) {
+    console.error("Usage: node scripts/css-to-tokens.mjs <input.css|tokens.json> [output] [--dtcg | --penpot-js | --check]");
     process.exit(2);
   }
 
@@ -358,19 +359,30 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const setName = setFlag ? setFlag.split("=").slice(1).join("=") : "Project Tokens";
   const wantPenpotJs = flags.includes("--penpot-js");
   const rawText = readFileSync(inputPath, "utf8");
-
-  if (wantPenpotJs) {
-    const { code, count } = tokensToPenpotScript(rawText, { setName });
-    if (outputPath) writeFileSync(outputPath, code + "\n");
-    else process.stdout.write(code + "\n");
-    console.error(`Generated Penpot execute_code script for ${count} token(s) in set "${setName}".`);
-  } else {
+  try {
     const isJson = inputPath.endsWith(".json") || rawText.trim().startsWith("{");
     const tokens = isJson ? resolveTokenCollisions(extractTokens(JSON.parse(rawText))) : parseCssTokens(rawText);
     const dtcg = tokensToDtcgObject(tokens);
-    const jsonOut = JSON.stringify(dtcg, null, 2) + "\n";
-    if (outputPath) writeFileSync(outputPath, jsonOut);
-    else process.stdout.write(jsonOut);
-    console.error(`Wrote ${tokens.length} W3C DTCG token(s)${outputPath ? ` to ${outputPath}` : ""}.`);
+    const validation = validateTokens(dtcg, { requireRoundTrip: true });
+    if (flags.includes("--check")) {
+      if (!validation.valid) { console.error(validationMessage(validation)); process.exit(validationExitCode(validation)); }
+      process.stdout.write("valid\n");
+      process.exit(0);
+    }
+    if (!validation.valid) { console.error(validationMessage(validation)); process.exit(validationExitCode(validation)); }
+    if (wantPenpotJs) {
+      const { code, count } = tokensToPenpotScript(rawText, { setName });
+      if (outputPath) writeFileSync(outputPath, code + "\n");
+      else process.stdout.write(code + "\n");
+      console.error(`Generated Penpot execute_code script for ${count} token(s) in set "${setName}".`);
+    } else {
+      const jsonOut = JSON.stringify(dtcg, null, 2) + "\n";
+      if (outputPath) writeFileSync(outputPath, jsonOut);
+      else process.stdout.write(jsonOut);
+      console.error(`Wrote ${tokens.length} W3C DTCG token(s)${outputPath ? ` to ${outputPath}` : ""}.`);
+    }
+  } catch (error) {
+    console.error(error.message);
+    process.exit(3);
   }
 }

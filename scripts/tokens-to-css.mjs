@@ -15,6 +15,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
+import { validateTokens, validationExitCode, validationMessage } from "./token-validation.mjs";
 
 const UNITLESS_TO_PX = new Set([
   "dimension",
@@ -323,14 +324,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const nonFlags = args.filter(a => !a.startsWith("--"));
   const [input, output] = nonFlags;
 
-  if (!input) {
-    console.error("Usage: node scripts/tokens-to-css.mjs <tokens.json> [output] [--theme | --tailwind]");
-    console.error("  --theme     Format as Tailwind v4 @theme CSS block");
-    console.error("  --tailwind  Format as Tailwind v3 JavaScript configuration module");
+  if (!input || [...flags].some(flag => !["--check", "--tailwind", "--theme"].includes(flag))) {
+    console.error("Usage: node scripts/tokens-to-css.mjs <tokens.json> [output] [--theme | --tailwind | --check]");
     process.exit(2);
   }
 
-  const rawJson = JSON.parse(readFileSync(input, "utf8"));
+  let rawJson;
+  try { rawJson = JSON.parse(readFileSync(input, "utf8")); } catch (error) { console.error(`Invalid token input: ${error.message}`); process.exit(3); }
+  const validation = validateTokens(rawJson, { requireRoundTrip: true });
+  if (flags.has("--check")) {
+    if (!validation.valid) { console.error(validationMessage(validation)); process.exit(validationExitCode(validation)); }
+    process.stdout.write("valid\n");
+    process.exit(0);
+  }
+  if (!validation.valid) { console.error(validationMessage(validation)); process.exit(validationExitCode(validation)); }
 
   if (flags.has("--tailwind")) {
     const { js, count, skipped } = tokensToTailwind(rawJson, input);
