@@ -19,3 +19,6 @@ Use `node scripts/runtime-helpers.mjs --call=healthcheck` before inspection and 
 
 ## Reporting
 Summarize page and board inventory, design-system metadata, `coverage`, `strictBoundCoverage`, deviations, accessibility issues and any unavailable/live-pending evidence. Never print credentials, complete URLs, prompts or generated `execute_code` bodies.
+
+## Evidence boundary
+Contract tests are `local-test`; Plugin API and export behavior are `live-required`. Until a real run supplies versioned evidence, report them as `live-pending` and `not-verified`. Use official MCP directly when that is sufficient; this power is an optional layer, not a replacement for MCP, AI Kit, or [penpot-export](https://github.com/penpot/penpot-export).

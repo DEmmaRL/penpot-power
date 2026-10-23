@@ -155,3 +155,6 @@ Both profiles expose the Penpot Plugin API. For reusable read-only diagnostics, 
 ---
 
 *Connection guidance derived from the [Penpot MCP Help Center](https://help.penpot.app/mcp/) and [penpot/penpot MCP README](https://github.com/penpot/penpot/blob/main/mcp/README.md) (MPL-2.0), rewritten in original language. See the [NOTICE](../../NOTICE) file.*
+
+## Evidence boundary
+This skill is `local-test` for probes and guardrails. A connected Plugin API, MCP version, AI Kit behavior, server efficacy, or SSRF outcome is `live-required` and remains `live-pending`/`not-verified` until a real manifest records it. The power complements official MCP rather than replacing it.

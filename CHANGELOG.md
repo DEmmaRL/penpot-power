@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Evaluation v2
+- Added a declarative T01–T13 catalog with hash-checked legacy migration, closed semantic verifiers, five reproducible arms, JSONL v2 results, retries, snapshots and cautious Wilson statistics.
+- Added local-only repository validation, smoke coverage and Node 18/20/22 CI. No live Penpot, AI Kit, MCP or T09 result is implied: those claims remain `live-pending`/`not-verified` unless a real manifest is supplied.
+
 ### Added
 - Standardized all design tokens on the **W3C Design Tokens Community Group (DTCG)** format
   (`$value`, `$type`, `$extensions`), making token exports natively compatible with Amazon Style Dictionary and Tokens Studio while also preserving raw `{ sets: [...] }` exports for multi-set backups and evaluation tasks.

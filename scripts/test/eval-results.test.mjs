@@ -1,0 +1,4 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readResults, selectCanonicalAttempts } from "../../evals/results.mjs";
+test("results preserve unavailable rows and supersede retried attempts", () => { const text = [JSON.stringify({ schemaVersion: 2, rowContractVersion: 2, attemptId: "a", taskId: "T01", arm: "direct-mcp", status: "excluded", pass: false, retryOf: "a", reason: "connection", evidence: {} }), JSON.stringify({ schemaVersion: 2, rowContractVersion: 2, attemptId: "b", taskId: "T01", arm: "direct-mcp", status: "unavailable", pass: false, reason: "live-pending", evidence: {} })].join("\n"); const parsed = readResults(text, "jsonl"); assert.equal(parsed.invalid.length, 0); assert.equal(selectCanonicalAttempts(parsed.rows).length, 1); assert.equal(parsed.rows[1].row.status, "unavailable"); });

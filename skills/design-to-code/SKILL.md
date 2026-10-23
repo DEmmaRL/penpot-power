@@ -19,3 +19,6 @@ Install the single source with `node scripts/runtime-helpers.mjs`. Use `storage.
 
 ## Safety
 Never expose credentials, complete URLs, prompts or execute-code bodies. Penpot MCP tools do not write project files; create generated files locally and do not start servers or browsers for this skill.
+
+## Evidence boundary
+Compiler behavior is `local-test`; live generated CSS/markup and Plugin API compatibility are `live-required`, `live-pending`, and `not-verified` until a controlled run. This power complements official MCP, AI Kit, and [penpot-export](https://github.com/penpot/penpot-export), rather than claiming replacement or superiority.

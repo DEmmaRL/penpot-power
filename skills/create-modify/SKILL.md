@@ -20,3 +20,6 @@ Generate the bootstrap with `node scripts/runtime-helpers.mjs` and reuse `storag
 
 ## Patterns
 Use the documented Penpot Plugin API for boards, rectangles, text, components, flex/grid layouts and interactions. Reuse native tokens and components instead of hardcoding values. Keep page focus, intended effects and any unavailable API capability visible in the result.
+
+## Evidence boundary
+Guardrail tests are `local-test`; real Plugin API mutation is `live-required` and remains `live-pending`/`not-verified` without a controlled manifest. This power adds workflow guidance but does not replace official MCP, AI Kit, or [penpot-export](https://github.com/penpot/penpot-export).

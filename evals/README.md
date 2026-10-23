@@ -4,13 +4,13 @@ This compares two setups on the same Penpot tasks:
 
 - **Arm A, direct MCP:** Kiro configured with only the Penpot MCP server. No power, no skills, no steering from this repo.
 - **Arm B, power:** the penpot-power installed, with the same MCP server.
-- **Arm C, local MCP (optional, separate comparison):** Kiro configured with the local Penpot MCP server (`npx -y @penpot/mcp@latest`, endpoint `http://localhost:4401/mcp`), no power. This is the only setup where `import_image` exists, so it is the only arm that can handle large local images without a public URL.
+- **Arm C, local MCP (optional, separate comparison):** Kiro configured with the local Penpot MCP server (`MCP_VERSION_REQUIRED (pin an exact local server version before running live)`, endpoint `http://localhost:4401/mcp`), no power. This is the only setup where `import_image` exists, so it is the only arm that can handle large local images without a public URL.
 
 Arms A and B differ only in the power. Arm C differs in the MCP server too, so compare it against A and B separately, not pooled with them.
 
 ### Arm C setup
 
-1. Start the servers: `npx -y @penpot/mcp@latest`. Keep the terminal open.
+1. Start the servers: `MCP_VERSION_REQUIRED (pin an exact local server version before running live)`. Keep the terminal open.
 2. In Penpot, load the plugin from `http://localhost:4400/manifest.json`, open it, and click **Connect to MCP server**. Keep the plugin open and the tab active.
 3. Browser: approve the local network access prompt. Brave needs its Shield off for Penpot.
 4. Add the server to Kiro's MCP config as `"type": "streamable-http"` with `url` `http://localhost:4401/mcp`. Do not install the power.
@@ -28,6 +28,9 @@ Arm C runs the same tasks T01–T13 with the same prompts. Add a large-image tas
   - `node scripts/eval-harness.mjs stats <results.csv>` — calculates pass rates and **Wilson 95% confidence intervals** per arm, per category, and for control vs. treatment tasks.
 - `fixtures/`: `icon.svg` for T07 and `dot.png` (8×8, under 100 bytes) for T08.
 - `out/`: generated artifacts from runs. Git-ignored.
+
+## v2 evaluation contract
+The catalog keeps T01–T13, including controls T12/T13, with a closed `verifierId/version`, fixture, preconditions, selector, effects, assertions, snapshots, bias and v1 hash. Migration checks hashes and never executes legacy JavaScript. The five stable arms are `direct-mcp`, `mcp-power`, `ai-kit`, `ai-kit-power` (official pooling group) and `local-mcp` (separate group). Identical seed, catalog, arms and repetitions produce identical JSONL bytes. Results distinguish scheduled/attempt/included/invalid, unavailable, skipped, excluded, retries, intervention and Wilson intervals; small samples and bias are warnings, not superiority claims.
 
 ## Setup (once)
 

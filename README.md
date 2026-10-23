@@ -8,7 +8,7 @@ It wraps the **official hosted Penpot MCP server** and bundles specialized skill
 and zero-dependency Node.js utilities for connecting to live design files,
 inspecting hierarchy, auditing token & WCAG accessibility compliance, creating
 responsive Flex/Grid boards and components, syncing local workspace assets
-(SVGs, PNGs, bidirectional design tokens), and generating production-ready code.
+(SVGs, PNGs, bidirectional design tokens), and generating implementation-oriented code with explicit live verification boundaries.
 
 Built on the [Agent Plugins v1.0.0](https://agent-plugins.org/) specification.
 
@@ -172,7 +172,7 @@ gap using Penpot's official Plugin API inside `execute_code`:
 - **GitHub / HTTPS images (any size):** Imported at full resolution via `await penpot.uploadMediaUrl(name, url)`.
 - **Small local PNG / JPEG / WebP / GIF previews (≤ 15 KB):** Validated, header-parsed, and uploaded via `await penpotUtils.importImage(base64, mimeType, name, x, y, width, height)`. For larger images, host them on public HTTPS or use the local MCP server with `import_image`.
 
-If you prefer running the local Penpot MCP daemon (`npx -y @penpot/mcp@latest`),
+If you prefer running the local Penpot MCP daemon (`MCP_VERSION_REQUIRED (the local server version must be pinned by the operator before a live run)`),
 see the [Penpot MCP Help Center](https://help.penpot.app/mcp/) and
 [penpot/penpot MCP README](https://github.com/penpot/penpot/blob/main/mcp/README.md).
 For a multi-client skill collection maintained by the Penpot team, see also
@@ -241,6 +241,11 @@ The following five ecosystem integrations are documented as future enhancements 
    - Automated workflow running `npm test`, validating `plugin.json` and `mcp.json` against the Agent Plugins v1.0.0 JSON schemas, and checking documentation links on every pull request.
 
 ---
+
+## Evaluation evidence and positioning
+The v2 harness is `local-test`: it validates declarations, fixtures, schedules and result files without credentials or network. `direct-mcp`, `mcp-power`, `ai-kit`, `ai-kit-power`, `local-mcp`, Plugin API compatibility, T09 and causal comparisons are `live-required` and remain `live-pending`/`not-verified` without a real sanitized manifest. Unavailable arms are excluded from pass-rate denominators, not converted into failures or passes. Use official [Penpot MCP](https://help.penpot.app/mcp/), [Penpot AI Kit](https://github.com/penpot/penpot-ai-kit), or [penpot-export](https://github.com/penpot/penpot-export) directly when they fit the task; this power adds local guardrails and workflow contracts rather than replacing them.
+
+New results use JSONL v2 with manifest, provenance, pairing, retry and snapshot metadata. CSV remains a read-only legacy adapter and is marked `incompleteManifest`. `npm run validate` and `npm run smoke` are local-only.
 
 ## Privacy & Security
 

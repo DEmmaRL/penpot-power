@@ -21,3 +21,6 @@ Use `tokens-to-css.mjs` and `css-to-tokens.mjs` for deterministic DTCG, CSS and 
 
 ## Privacy
 Only process files explicitly requested by the user. Keep keys, Authorization values, complete URLs and generated execute-code snippets out of reports. Label local mock tests separately from live evidence.
+
+## Evidence boundary
+Asset and token compiler checks are `local-test`; uploads, Plugin API compatibility, remote redirects and SSRF behavior are `live-required`. They are `live-pending` and `not-verified` until an approved real fixture and manifest exist. Prefer official MCP or [penpot-export](https://github.com/penpot/penpot-export) when those tools meet the need; this power is not a replacement.

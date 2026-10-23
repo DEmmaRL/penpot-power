@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 2,
+  "version": 1,
+  "fixtures": {
+    "icon": { "path": "evals/fixtures/icon.svg", "mime": "image/svg+xml", "maxBytes": 15360 },
+    "dot": { "path": "evals/fixtures/dot.png", "mime": "image/png", "maxBytes": 15360 },
+    "T09": { "url": null, "sha256": null, "mime": "image/png", "maxBytes": 1048576, "redirectPolicy": "none", "hostClass": "public-https" }
+  },
+  "liveStatus": "live-pending"
+}

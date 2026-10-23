@@ -89,3 +89,6 @@ return {
 
 Guidance derived from Penpot's MPL-2.0 docs and rewritten in original language;
 see the [NOTICE](../../../NOTICE) file for attribution.
+
+## Evidence boundary
+Local probes are `local-test`; a real connection is `live-required` and stays `live-pending`/`not-verified` without a sanitized manifest. This power does not replace official MCP or [AI Kit](https://github.com/penpot/penpot-ai-kit).
