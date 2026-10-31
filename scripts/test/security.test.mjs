@@ -9,6 +9,22 @@ test("strict SVG rejects namespaces with dangerous entities, CSS, references, ha
   }
 });
 
+test("private IPv4 and IPv6 SVG image hosts are rejected without network access", () => {
+  for (const host of ["172.20.1.1", "[fd00::1]"]) {
+    const payload = `<svg><image href="https://${host}/x.png" /></svg>`;
+    assert.throws(
+      () => cleanSvgMarkup(payload, { strict: true, allowRemoteImages: true }),
+      /Invalid SVG: remote image URL is not an approved HTTPS reference/
+    );
+  }
+
+  const publicReference = cleanSvgMarkup(
+    `<svg><image href="https://example.com/x.png" /></svg>`,
+    { strict: true, allowRemoteImages: true }
+  );
+  assert.equal(publicReference.hasExternalImages, true);
+});
+
 test("valid local SVG remains editable and does not create remote upload code", () => {
   const result = prepareAsset(join(process.cwd(), "evals/fixtures/icon.svg"), { name: "icon" });
   assert.equal(result.hasExternalImages, false);

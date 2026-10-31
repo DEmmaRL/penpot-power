@@ -1,2 +1,6 @@
 evals/out/*
 !evals/out/.gitkeep
+
+# Agent task scratch space: plans, feature state and review notes produced while
+# working on the repo. Kept on disk for the active task, out of the published power.
+.agents/

@@ -14,6 +14,11 @@ test("schema enforces result state relationships and complete snapshots", () => 
   assert.equal(validateSnapshot({ schemaVersion: 2, snapshotId: "s", complete: true, pageId: "p" }).valid, false);
 });
 
+test("schema preserves V2 identity and provenance fields", () => {
+  const result = validateResultRow({ schemaVersion: 2, rowContractVersion: 2, attemptId: "a", taskId: "T01", arm: "direct-mcp", prompt: "same task", protocol: "v2", fixtureManifestHash: "fixture", poolingGroup: "official-mcp", provenance: { arm: "direct-mcp" }, status: "fail", pass: false, evidence: { negative: true } });
+  assert.equal(result.valid, true);
+});
+
 test("manifest rejects secrets and unsupported arms", () => {
   const result = validateManifest({ schemaVersion: 2, tasksVersion: 2, rowContract: { version: 2 }, harnessVersion: 2, manifestId: "m", arms: [{ id: "bad", provenance: { authorization: "Bearer secret" } }] });
   assert.equal(result.valid, false);

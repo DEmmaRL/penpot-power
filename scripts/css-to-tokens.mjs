@@ -358,8 +358,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const setFlag = flags.find(f => f.startsWith("--set-name="));
   const setName = setFlag ? setFlag.split("=").slice(1).join("=") : "Project Tokens";
   const wantPenpotJs = flags.includes("--penpot-js");
-  const rawText = readFileSync(inputPath, "utf8");
   try {
+    // Read inside the guarded block so an unreadable or missing input exits with the
+    // documented input code (3) instead of surfacing a raw Node stack trace.
+    const rawText = readFileSync(inputPath, "utf8");
     const isJson = inputPath.endsWith(".json") || rawText.trim().startsWith("{");
     const tokens = isJson ? resolveTokenCollisions(extractTokens(JSON.parse(rawText))) : parseCssTokens(rawText);
     const dtcg = tokensToDtcgObject(tokens);

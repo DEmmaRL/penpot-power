@@ -9,6 +9,7 @@ import { basename, extname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { isIP } from "node:net";
 
 export const MAX_INLINE_BYTES = 15 * 1024; // 15 KB safe ceiling for remote MCP execute_code
 
@@ -109,13 +110,80 @@ export function parseImageHeader(buf) {
   return null;
 }
 
+function parseIPv4(hostname) {
+  if (isIP(hostname) !== 4) return null;
+  const octets = hostname.split(".").map(Number);
+  return octets.length === 4 && octets.every(octet => Number.isInteger(octet) && octet >= 0 && octet <= 255)
+    ? octets
+    : null;
+}
+
+function parseIPv6(hostname) {
+  if (isIP(hostname) !== 6) return null;
+  const sections = hostname.toLowerCase().split("::");
+  if (sections.length > 2) return null;
+
+  const parseSection = section => {
+    if (!section) return [];
+    const parts = section.split(":");
+    const words = [];
+    for (const [index, part] of parts.entries()) {
+      if (part.includes(".")) {
+        if (index !== parts.length - 1) return null;
+        const ipv4 = parseIPv4(part);
+        if (!ipv4) return null;
+        words.push((ipv4[0] << 8) | ipv4[1], (ipv4[2] << 8) | ipv4[3]);
+      } else if (/^[0-9a-f]{1,4}$/.test(part)) {
+        words.push(Number.parseInt(part, 16));
+      } else {
+        return null;
+      }
+    }
+    return words;
+  };
+
+  const left = parseSection(sections[0]);
+  const right = sections.length === 2 ? parseSection(sections[1]) : [];
+  if (!left || !right) return null;
+  if (sections.length === 1) return left.length === 8 ? left : null;
+  const missing = 8 - left.length - right.length;
+  return missing > 0 ? [...left, ...Array(missing).fill(0), ...right] : null;
+}
+
+function privateIPv4(octets) {
+  const [first, second] = octets;
+  return first === 0 || first === 10 || first === 127 ||
+    (first === 169 && second === 254) ||
+    (first === 172 && second >= 16 && second <= 31) ||
+    (first === 192 && second === 168) ||
+    (first >= 224 && first <= 239);
+}
+
+function privateIPv6(words) {
+  const allZero = words.every(word => word === 0);
+  const loopback = allZero === false && words.slice(0, 7).every(word => word === 0) && words[7] === 1;
+  const first = words[0];
+  const uniqueLocal = (first & 0xfe00) === 0xfc00;
+  const linkLocal = (first & 0xffc0) === 0xfe80;
+  const multicast = (first & 0xff00) === 0xff00;
+  const mappedIPv4 = words.slice(0, 5).every(word => word === 0) && words[5] === 0xffff;
+  const compatibleIPv4 = words.slice(0, 6).every(word => word === 0) && !loopback;
+  const embeddedIPv4 = [...words.slice(6), ...words.slice(6)].length === 4
+    ? [words[6] >> 8, words[6] & 0xff, words[7] >> 8, words[7] & 0xff]
+    : null;
+  return allZero || loopback || uniqueLocal || linkLocal || multicast ||
+    ((mappedIPv4 || compatibleIPv4) && embeddedIPv4 && privateIPv4(embeddedIPv4));
+}
+
 function validRemoteImage(value) {
   try {
     const url = new URL(value);
-    const hostname = url.hostname.toLowerCase();
-    if (url.protocol !== "https:" || url.username || url.password || url.port && url.port !== "443" || url.search || url.hash) return false;
+    const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    const ipv4 = parseIPv4(hostname);
+    const ipv6 = parseIPv6(hostname);
+    if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443") || url.search || url.hash) return false;
     if (hostname === "localhost" || hostname.endsWith(".local") || hostname.endsWith(".internal")) return false;
-    if (/^(127\.|10\.|192\.168\.|169\.254\.|224\.|0\.)/.test(hostname) || /^172\.(?:1[6-9]|2\\d|3[01])\./.test(hostname) || hostname === "::1" || hostname.startsWith("fc") || hostname.startsWith("fd") || hostname.startsWith("fe80:")) return false;
+    if ((ipv4 && privateIPv4(ipv4)) || (ipv6 && privateIPv6(ipv6))) return false;
     return true;
   } catch { return false; }
 }
@@ -207,6 +275,22 @@ export function prepareAsset(filePath, options = {}) {
     const { svg, width, height, hasExternalImages } = cleanSvgMarkup(rawSvg, { strict: true, allowRemoteImages: options.allowRemoteImages === true });
     const svgBytes = Buffer.byteLength(svg, "utf8");
     if (svgBytes > MAX_INLINE_BYTES) throw new Error(`Asset "${assetName}" exceeds the 15 KB remote MCP base64 ceiling.`);
+    if (hasExternalImages && options.approveRemoteImages !== true) {
+      const reviewMessage = "External SVG image references require explicit approval and live review; local URL validation is syntactic-only and does not guarantee SSRF safety, DNS, redirects, or runtime behavior.";
+      return {
+        kind: "svg",
+        name: assetName,
+        bytes: svgBytes,
+        width: targetW ?? width,
+        height: targetH ?? height,
+        hasExternalImages,
+        status: "remote_reference_requires_live_review",
+        review: "live-required",
+        remoteValidation: "syntactic-only",
+        svg,
+        code: `return ${JSON.stringify({ status: "remote_reference_requires_live_review", reason: reviewMessage, liveReview: true })};`
+      };
+    }
     const createCall = hasExternalImages
       ? `await penpot.createShapeFromSvgWithImages(${JSON.stringify(svg)})`
       : `penpot.createShapeFromSvg(${JSON.stringify(svg)})`;
@@ -319,7 +403,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [filePath] = nonFlags;
 
   if (!filePath) {
-    console.error("Usage: node scripts/prepare-asset.mjs <file> [--js | --json] [--name=NAME] [--x=N] [--y=N] [--width=N] [--height=N] [--downscale] [--allow-remote-images]");
+    console.error("Usage: node scripts/prepare-asset.mjs <file> [--js | --json] [--name=NAME] [--x=N] [--y=N] [--width=N] [--height=N] [--downscale] [--allow-remote-images] [--approve-remote-images]");
     process.exit(2);
   }
 
@@ -335,7 +419,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     width: getFlagVal("--width"),
     height: getFlagVal("--height"),
     downscale: flags.includes("--downscale"),
-    allowRemoteImages: flags.includes("--allow-remote-images")
+    allowRemoteImages: flags.includes("--allow-remote-images"),
+    approveRemoteImages: flags.includes("--approve-remote-images")
   });
 
   if (flags.includes("--json")) {

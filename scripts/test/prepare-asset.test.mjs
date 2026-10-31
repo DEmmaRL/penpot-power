@@ -31,6 +31,25 @@ test("cleanSvgMarkup strips XML comments/prolog and detects external <image> tag
   assert.doesNotMatch(cleaned.svg, /\?xml/);
 });
 
+test("external SVG references require separate approval before remote executable code", () => {
+  const tmpSvg = join(tmpdir(), `penpot-external-${process.pid}.svg`);
+  const source = `<svg viewBox="0 0 120 60"><image href="https://example.com/pic.png" /></svg>`;
+  try {
+    writeFileSync(tmpSvg, source);
+    const pending = prepareAsset(tmpSvg, { allowRemoteImages: true });
+    assert.equal(pending.status, "remote_reference_requires_live_review");
+    assert.equal(pending.review, "live-required");
+    assert.equal(pending.remoteValidation, "syntactic-only");
+    assert.doesNotMatch(pending.code, /createShapeFromSvgWithImages/);
+    assert.match(pending.code, /remote_reference_requires_live_review/);
+
+    const approved = prepareAsset(tmpSvg, { allowRemoteImages: true, approveRemoteImages: true });
+    assert.match(approved.code, /createShapeFromSvgWithImages/);
+  } finally {
+    try { unlinkSync(tmpSvg); } catch {}
+  }
+});
+
 test("prepares evals/fixtures/dot.png with parsed dimensions and raw base64 (no data: prefix)", () => {
   const res = prepareAsset(join(rootDir, "evals/fixtures/dot.png"), {
     name: "EVAL_T08",
