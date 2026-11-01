@@ -276,6 +276,11 @@ excluded from pass-rate denominators, never converted into failures or passes.
 Results use JSONL v2 with manifest, provenance, pairing, retry and snapshot
 metadata. `npm run validate` and `npm run smoke` are local-only.
 
+[`evals/RUNBOOK.md`](evals/RUNBOOK.md) is the procedure for producing that first
+live evidence. Its first step probes whether the Plugin API members every skill
+depends on actually exist with the expected shapes, which is the most valuable
+single check available here.
+
 Use the official [Penpot MCP](https://help.penpot.app/mcp/),
 [Penpot AI Kit](https://github.com/penpot/penpot-ai-kit), or
 [penpot-export](https://github.com/penpot/penpot-export) directly when they fit

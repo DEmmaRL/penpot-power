@@ -16,6 +16,9 @@ import { loadAndValidateCatalog, getTask, migrateLegacyTasks } from "../evals/ta
 import { verifyShellArtifact } from "../evals/verifiers/shell.mjs";
 import { aggregateStats, formatStatsMarkdown } from "../evals/stats.mjs";
 import { readResults, stringifyJsonl } from "../evals/results.mjs";
+import { createManifest } from "../evals/manifest.mjs";
+import { createProvenance } from "../evals/arms.mjs";
+import { DEFAULT_ARMS, DEFAULT_REPS, DEFAULT_SEED } from "../evals/schedule.mjs";
 
 export { generateFixtureResetCodeV2 };
 
@@ -135,18 +138,54 @@ function commandRecord() {
   process.stdout.write(stringifyJsonl(parsed.rows.filter(item => item.valid).map(item => item.row)));
 }
 
+/**
+ * Emits a validated run manifest so the operator does not hand-write it. Every
+ * provenance field defaults to "not-verified"; pass the real values, because
+ * rows without complete provenance cannot be paired.
+ */
+function commandManifest() {
+  const catalog = loadAndValidateCatalog();
+  const provenanceInput = {
+    client: option("client", undefined),
+    model: option("model", undefined),
+    commit: option("commit", undefined),
+    pluginApiContract: option("plugin-api", undefined),
+    live: option("live", "false") === "true"
+  };
+  const defined = Object.fromEntries(Object.entries(provenanceInput).filter(([, v]) => v !== undefined));
+
+  const manifest = createManifest({
+    manifestId: option("id", "manifest-v2"),
+    arms: DEFAULT_ARMS.map(id => ({ id, provenance: createProvenance(id, defined) })),
+    tasks: catalog.tasks.map(task => task.id),
+    fixtures: { local: "evals/fixtures/manifest.json", external: option("t09-fixture", "not-supplied") },
+    seed: Number(option("seed", String(DEFAULT_SEED))),
+    repetitions: Number(option("reps", String(DEFAULT_REPS)))
+  });
+
+  process.stdout.write(`${JSON.stringify(manifest, null, 2)}\n`);
+}
+
 function commandMigrate(positional) {
   const source = JSON.parse(readFileSync(option("in", positional), "utf8"));
   const mapping = JSON.parse(readFileSync(join(rootDir, "evals/legacy-verifier-map.json"), "utf8"));
   process.stdout.write(`${JSON.stringify(migrateLegacyTasks(source, mapping), null, 2)}\n`);
 }
 
-const USAGE =
-  "Usage: setup [--v2] | verify <T01..T13> | stats --in=<results-v2.jsonl> [--format=json|markdown] | record | migrate --in=<tasks-v1.json>";
+const USAGE = [
+  "Usage:",
+  "  setup [--v2 --page-id=ID --fixture-hash=H --fingerprint=F]",
+  "  manifest [--id=ID --client=... --model=... --commit=... --seed=N --reps=N --live=true]",
+  "  verify <T01..T13>",
+  "  stats --in=<results-v2.jsonl> [--manifest=PATH] [--format=json|markdown]",
+  "  record [--format=jsonl]",
+  "  migrate --in=<tasks-v1.json>"
+].join("\n");
 
 function cli() {
   const [command, positional] = process.argv.slice(2);
   if (command === "setup") return commandSetup();
+  if (command === "manifest") return commandManifest();
   if (command === "verify" && positional) return commandVerify(positional);
   if (command === "stats") return commandStats(positional);
   if (command === "record") return commandRecord();

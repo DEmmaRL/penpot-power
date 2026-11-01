@@ -16,6 +16,10 @@ needs a fresh chat, a fixture reset, and a connected Penpot tab.
 
 ## Current status
 
+[`RUNBOOK.md`](RUNBOOK.md) is the step-by-step procedure for producing the first
+live evidence, including a 36-session pilot subset if a full run is too much to
+start with.
+
 No live run has been recorded. Every arm is `live-pending`, every Penpot
 verifier is `live-required`, and `evals/out/` contains no real results. The
 harness, catalog, schedule, schema and statistics are `local-test`: they are

@@ -41,6 +41,7 @@ const DOCS = [
   "README.md",
   "CHANGELOG.md",
   "evals/README.md",
+  "evals/RUNBOOK.md",
   "examples/README.md",
   "skills/connection-setup/SKILL.md",
   "skills/connection-setup/references/troubleshooting.md",

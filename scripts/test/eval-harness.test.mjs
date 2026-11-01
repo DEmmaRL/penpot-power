@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -102,4 +103,35 @@ test("the harness holds no second statistics implementation", () => {
 test("results parsing accepts only JSONL v2", async () => {
   const { readResults } = await import("../../evals/results.mjs");
   assert.throws(() => readResults("task,arm,pass\nT01,direct-mcp,true\n", "csv"), /Only JSONL v2/);
+});
+
+test("the manifest command emits a valid, self-consistent manifest", async () => {
+  const { validateAndHashManifest } = await import("../../evals/manifest.mjs");
+  const output = execFileSync(
+    process.execPath,
+    [join(root, "scripts/eval-harness.mjs"), "manifest", "--id=test-run", "--model=test-model"],
+    { cwd: root, encoding: "utf8" }
+  );
+
+  const manifest = JSON.parse(output);
+  assert.equal(manifest.manifestId, "test-run");
+  assert.equal(validateAndHashManifest(manifest), manifest.manifestHash, "hash must cover the manifest");
+  assert.deepEqual(
+    manifest.arms.map(arm => arm.id),
+    ["direct-mcp", "mcp-power"]
+  );
+  assert.equal(manifest.arms[0].provenance.model, "test-model");
+  assert.equal(manifest.arms[0].provenance.live, false, "live defaults to false");
+  assert.equal(manifest.tasks.length, 13);
+});
+
+test("an unknown subcommand reports usage and exits 2", () => {
+  assert.throws(
+    () => execFileSync(process.execPath, [join(root, "scripts/eval-harness.mjs"), "bogus"], { stdio: "pipe" }),
+    error => {
+      assert.equal(error.status, 2);
+      assert.match(error.stderr.toString(), /Usage:/);
+      return true;
+    }
+  );
 });
