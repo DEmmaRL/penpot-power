@@ -1,0 +1,237 @@
+{
+  "color": {
+    "brand": {
+      "accent": {
+        "$value": "#F59E0B",
+        "$type": "color"
+      },
+      "hover": {
+        "$value": "{color.brand.primary}",
+        "$type": "color"
+      },
+      "primary": {
+        "$value": "#2563EB",
+        "$type": "color"
+      }
+    },
+    "feedback": {
+      "error": {
+        "$value": "#EF4444",
+        "$type": "color"
+      },
+      "success": {
+        "$value": "#22C55E",
+        "$type": "color"
+      },
+      "warning": {
+        "$value": "#F59E0B",
+        "$type": "color"
+      }
+    },
+    "surface": {
+      "base": {
+        "$value": "#FFFFFF",
+        "$type": "color",
+        "$extensions": {
+          "app.penpot": {
+            "originalName": "color.surface"
+          }
+        }
+      },
+      "subtle": {
+        "$value": "#F8FAFC",
+        "$type": "color"
+      }
+    },
+    "text": {
+      "inverse": {
+        "$value": "#FFFFFF",
+        "$type": "color"
+      },
+      "muted": {
+        "$value": "#64748B",
+        "$type": "color"
+      },
+      "primary": {
+        "$value": "#0F172A",
+        "$type": "color"
+      }
+    }
+  },
+  "font": {
+    "family": {
+      "body": {
+        "$value": "Atkinson Hyperlegible",
+        "$type": "fontFamily",
+        "$extensions": {
+          "app.penpot": {
+            "type": "fontFamilies"
+          }
+        }
+      },
+      "heading": {
+        "$value": "Outfit",
+        "$type": "fontFamily",
+        "$extensions": {
+          "app.penpot": {
+            "type": "fontFamilies"
+          }
+        }
+      }
+    },
+    "size": {
+      "body": {
+        "$value": "16px",
+        "$type": "dimension",
+        "$extensions": {
+          "app.penpot": {
+            "type": "fontSizes"
+          }
+        }
+      },
+      "caption": {
+        "$value": "12px",
+        "$type": "dimension",
+        "$extensions": {
+          "app.penpot": {
+            "type": "fontSizes"
+          }
+        }
+      },
+      "h1": {
+        "$value": "32px",
+        "$type": "dimension",
+        "$extensions": {
+          "app.penpot": {
+            "type": "fontSizes"
+          }
+        }
+      },
+      "h2": {
+        "$value": "24px",
+        "$type": "dimension",
+        "$extensions": {
+          "app.penpot": {
+            "type": "fontSizes"
+          }
+        }
+      }
+    },
+    "weight": {
+      "bold": {
+        "$value": "700",
+        "$type": "fontWeight",
+        "$extensions": {
+          "app.penpot": {
+            "type": "fontWeights"
+          }
+        }
+      },
+      "regular": {
+        "$value": "400",
+        "$type": "fontWeight",
+        "$extensions": {
+          "app.penpot": {
+            "type": "fontWeights"
+          }
+        }
+      },
+      "semibold": {
+        "$value": "600",
+        "$type": "fontWeight",
+        "$extensions": {
+          "app.penpot": {
+            "type": "fontWeights"
+          }
+        }
+      }
+    }
+  },
+  "opacity": {
+    "disabled": {
+      "$value": "0.4",
+      "$type": "number",
+      "$extensions": {
+        "app.penpot": {
+          "type": "opacity"
+        }
+      }
+    }
+  },
+  "radius": {
+    "full": {
+      "$value": "9999px",
+      "$type": "dimension",
+      "$extensions": {
+        "app.penpot": {
+          "type": "borderRadius"
+        }
+      }
+    },
+    "md": {
+      "$value": "8px",
+      "$type": "dimension",
+      "$extensions": {
+        "app.penpot": {
+          "type": "borderRadius"
+        }
+      }
+    },
+    "sm": {
+      "$value": "4px",
+      "$type": "dimension",
+      "$extensions": {
+        "app.penpot": {
+          "type": "borderRadius"
+        }
+      }
+    }
+  },
+  "spacing": {
+    "lg": {
+      "$value": "24px",
+      "$type": "dimension",
+      "$extensions": {
+        "app.penpot": {
+          "type": "spacing"
+        }
+      }
+    },
+    "md": {
+      "$value": "16px",
+      "$type": "dimension",
+      "$extensions": {
+        "app.penpot": {
+          "type": "spacing"
+        }
+      }
+    },
+    "sm": {
+      "$value": "8px",
+      "$type": "dimension",
+      "$extensions": {
+        "app.penpot": {
+          "type": "spacing"
+        }
+      }
+    },
+    "xl": {
+      "$value": "32px",
+      "$type": "dimension",
+      "$extensions": {
+        "app.penpot": {
+          "type": "spacing"
+        }
+      }
+    },
+    "xs": {
+      "$value": "4px",
+      "$type": "dimension",
+      "$extensions": {
+        "app.penpot": {
+          "type": "spacing"
+        }
+      }
+    }
+  }
+}

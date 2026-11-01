@@ -20,7 +20,12 @@ const REQUIRED_FILES = [
   "evals/stats.mjs",
   "evals/fixtures/manifest.json",
   "scripts/eval-harness.mjs",
-  "scripts/smoke-clis.mjs"
+  "scripts/smoke-clis.mjs",
+  "examples/penpot-tokens.json",
+  "examples/tokens.css",
+  "examples/theme.css",
+  "examples/tailwind.tokens.cjs",
+  "examples/roundtrip.dtcg.json"
 ];
 
 const JSON_FILES = [
@@ -36,6 +41,7 @@ const DOCS = [
   "README.md",
   "CHANGELOG.md",
   "evals/README.md",
+  "examples/README.md",
   "skills/connection-setup/SKILL.md",
   "skills/connection-setup/references/troubleshooting.md",
   "skills/read-inspect/SKILL.md",

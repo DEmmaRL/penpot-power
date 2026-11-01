@@ -1,0 +1,103 @@
+{
+  "color": {
+    "brand": {
+      "primary": { "$value": "#2563EB", "$type": "color" },
+      "hover": { "$value": "{color.brand.primary}", "$type": "color" },
+      "accent": { "$value": "#F59E0B", "$type": "color" }
+    },
+    "text": {
+      "primary": { "$value": "#0F172A", "$type": "color" },
+      "muted": { "$value": "#64748B", "$type": "color" },
+      "inverse": { "$value": "#FFFFFF", "$type": "color" }
+    },
+    "surface": {
+      "base": { "$value": "#FFFFFF", "$type": "color" },
+      "subtle": { "$value": "#F8FAFC", "$type": "color" }
+    },
+    "feedback": {
+      "success": { "$value": "#22C55E", "$type": "color" },
+      "warning": { "$value": "#F59E0B", "$type": "color" },
+      "error": { "$value": "#EF4444", "$type": "color" }
+    }
+  },
+  "font": {
+    "family": {
+      "body": { "$value": "Atkinson Hyperlegible", "$type": "fontFamily" },
+      "heading": { "$value": "Outfit", "$type": "fontFamily" }
+    },
+    "size": {
+      "caption": {
+        "$value": "12px",
+        "$type": "dimension",
+        "$extensions": { "app.penpot": { "type": "fontSizes" } }
+      },
+      "body": {
+        "$value": "16px",
+        "$type": "dimension",
+        "$extensions": { "app.penpot": { "type": "fontSizes" } }
+      },
+      "h2": {
+        "$value": "24px",
+        "$type": "dimension",
+        "$extensions": { "app.penpot": { "type": "fontSizes" } }
+      },
+      "h1": {
+        "$value": "32px",
+        "$type": "dimension",
+        "$extensions": { "app.penpot": { "type": "fontSizes" } }
+      }
+    },
+    "weight": {
+      "regular": { "$value": "400", "$type": "fontWeight" },
+      "semibold": { "$value": "600", "$type": "fontWeight" },
+      "bold": { "$value": "700", "$type": "fontWeight" }
+    }
+  },
+  "spacing": {
+    "xs": {
+      "$value": "4px",
+      "$type": "dimension",
+      "$extensions": { "app.penpot": { "type": "spacing" } }
+    },
+    "sm": {
+      "$value": "8px",
+      "$type": "dimension",
+      "$extensions": { "app.penpot": { "type": "spacing" } }
+    },
+    "md": {
+      "$value": "16px",
+      "$type": "dimension",
+      "$extensions": { "app.penpot": { "type": "spacing" } }
+    },
+    "lg": {
+      "$value": "24px",
+      "$type": "dimension",
+      "$extensions": { "app.penpot": { "type": "spacing" } }
+    },
+    "xl": {
+      "$value": "32px",
+      "$type": "dimension",
+      "$extensions": { "app.penpot": { "type": "spacing" } }
+    }
+  },
+  "radius": {
+    "sm": {
+      "$value": "4px",
+      "$type": "dimension",
+      "$extensions": { "app.penpot": { "type": "borderRadius" } }
+    },
+    "md": {
+      "$value": "8px",
+      "$type": "dimension",
+      "$extensions": { "app.penpot": { "type": "borderRadius" } }
+    },
+    "full": {
+      "$value": "9999px",
+      "$type": "dimension",
+      "$extensions": { "app.penpot": { "type": "borderRadius" } }
+    }
+  },
+  "opacity": {
+    "disabled": { "$value": "0.4", "$type": "number" }
+  }
+}
