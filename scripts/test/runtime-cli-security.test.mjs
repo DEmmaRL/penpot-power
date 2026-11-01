@@ -9,5 +9,13 @@ test("runtime helper accepts only the five exact calls", () => {
 });
 
 test("runtime CLI injection exits with usage code 2", () => {
-  assert.throws(() => execFileSync(process.execPath, ["scripts/runtime-helpers.mjs", "--call=healthcheck();storage.evil()"], { stdio: "pipe" }), error => error.status === 2);
+  assert.throws(
+    () =>
+      execFileSync(
+        process.execPath,
+        ["scripts/runtime-helpers.mjs", "--call=healthcheck();storage.evil()"],
+        { stdio: "pipe" }
+      ),
+    error => error.status === 2
+  );
 });

@@ -4,8 +4,28 @@ import { generateFixtureResetCodeV2 } from "../../evals/fixture-code.mjs";
 import { generateFixtureResetCode } from "../eval-harness.mjs";
 
 function fixtureFingerprint() {
-  const rectangle = index => ({ name: `EVAL_FIX_Rect_${index}`, type: "rectangle", x: 0, y: 0, width: 80, height: 60, opacity: null, fills: [{ fillColor: "#FF0000", fillOpacity: 1 }], children: [] });
-  const board = { name: "EVAL_FIX_Board", type: "board", x: 0, y: 0, width: 400, height: 300, opacity: null, fills: [{ fillColor: "#FFFFFF", fillOpacity: 1 }], children: [rectangle(1), rectangle(2), rectangle(3)] };
+  const rectangle = index => ({
+    name: `EVAL_FIX_Rect_${index}`,
+    type: "rectangle",
+    x: 0,
+    y: 0,
+    width: 80,
+    height: 60,
+    opacity: null,
+    fills: [{ fillColor: "#FF0000", fillOpacity: 1 }],
+    children: []
+  });
+  const board = {
+    name: "EVAL_FIX_Board",
+    type: "board",
+    x: 0,
+    y: 0,
+    width: 400,
+    height: 300,
+    opacity: null,
+    fills: [{ fillColor: "#FFFFFF", fillOpacity: 1 }],
+    children: [rectangle(1), rectangle(2), rectangle(3)]
+  };
   return JSON.stringify({ pageId: "p", shapes: [board, ...board.children].sort((a, b) => String(a.name).localeCompare(String(b.name))) });
 }
 
@@ -74,4 +94,10 @@ test("V2 fixture reset reports a post-reset mismatch without persisting", () => 
   assert.deepEqual(writes, []);
 });
 
-test("legacy reset wrapper remains available", () => assert.match(generateFixtureResetCode(), /EVAL_FIX_Board/));
+test("the bootstrap reset builds the fixture set without an expected fingerprint", () => {
+  // Used for the first run on a fresh page, before any baseline exists.
+  const code = generateFixtureResetCode();
+  assert.match(code, /EVAL_FIX_Board/);
+  assert.match(code, /EVAL_T12_old/);
+  assert.doesNotMatch(code, /expectedFingerprint/);
+});

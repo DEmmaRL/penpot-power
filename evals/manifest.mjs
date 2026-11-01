@@ -1,7 +1,15 @@
+// Run manifest: the identity of an evaluation run.
+//
+// The manifest is hashed so results can be tied back to the exact catalog,
+// arms, fixtures and Plugin API contract they were produced under. Without one,
+// result rows are treated as having an incomplete manifest and never support a
+// comparison claim.
 import { canonicalHash } from "./canonical-json.mjs";
 import { validateManifest, VERSION_CONTRACT, validateOrThrow } from "./schema.mjs";
 import { createProvenance, assertArmSeparation } from "./arms.mjs";
 
+// The shape each Plugin API member must have. A probe checks the form, never
+// invokes the member, so a read-only probe cannot mutate the page.
 export const PLUGIN_API_OPERATION_FORMS = Object.freeze({
   currentPage: "object",
   "penpot.library.local.colors": "collection",
@@ -15,26 +23,49 @@ export const PLUGIN_API_OPERATION_FORMS = Object.freeze({
   "penpot.createEllipse": "method"
 });
 
-export const pluginApiContract = Object.freeze({ version: "not-verified", status: "unavailable", operations: [], operationForms: {}, liveRequired: true });
+export const pluginApiContract = Object.freeze({
+  version: "not-verified",
+  status: "unavailable",
+  operations: [],
+  operationForms: {},
+  liveRequired: true
+});
 
-function contractValue(value) {
-  if (value && typeof value === "object" && !Array.isArray(value)) {
-    return {
-      version: value.version || "not-verified",
-      status: value.status || "unavailable",
-      operations: Array.isArray(value.operations) ? [...value.operations] : [],
-      operationForms: value.operationForms && typeof value.operationForms === "object" && !Array.isArray(value.operationForms) ? { ...value.operationForms } : {},
-      liveRequired: value.liveRequired !== false
-    };
-  }
-  return { ...pluginApiContract };
+const SAFE_OPERATION_PATH = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
+function contractValue(value) {
+  if (!isPlainObject(value)) return { ...pluginApiContract };
+  return {
+    version: value.version || "not-verified",
+    status: value.status || "unavailable",
+    operations: Array.isArray(value.operations) ? [...value.operations] : [],
+    operationForms: isPlainObject(value.operationForms) ? { ...value.operationForms } : {},
+    liveRequired: value.liveRequired !== false
+  };
+}
+
+/**
+ * Emits read-only `execute_code` that reports whether each required operation is
+ * present and correctly shaped. Operation names are restricted to safe dotted
+ * identifier paths, because they are interpolated into generated source.
+ */
 export function createReadOnlyProbe(options = {}) {
   const expectedPageId = options.expectedPageId != null ? JSON.stringify(options.expectedPageId) : "null";
   const operations = options.operations || options.requiredOperations || ["currentPage", "penpotUtils.findShapes"];
-  if (!Array.isArray(operations) || operations.some(operation => typeof operation !== "string" || !/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/.test(operation))) throw new Error("operations must be a list of safe API paths");
-  const operationForms = Object.fromEntries(operations.map(operation => [operation, PLUGIN_API_OPERATION_FORMS[operation] || "method"]));
+
+  const unsafe =
+    !Array.isArray(operations) ||
+    operations.some(operation => typeof operation !== "string" || !SAFE_OPERATION_PATH.test(operation));
+  if (unsafe) throw new Error("operations must be a list of safe API paths");
+
+  const operationForms = Object.fromEntries(
+    operations.map(operation => [operation, PLUGIN_API_OPERATION_FORMS[operation] || "method"])
+  );
+
   return [
     `const requiredOperations = ${JSON.stringify(operations)};`,
     `const expectedOperationForms = ${JSON.stringify(operationForms)};`,
@@ -49,10 +80,30 @@ export function createReadOnlyProbe(options = {}) {
 }
 
 export function createManifest(input = {}) {
-  const arms = (input.arms || []).map(arm => ({ ...arm, provenance: arm.provenance || createProvenance(arm.id, arm) }));
+  const arms = (input.arms || []).map(arm => ({
+    ...arm,
+    provenance: arm.provenance || createProvenance(arm.id, arm)
+  }));
   assertArmSeparation(arms);
-  const manifest = { ...VERSION_CONTRACT, manifestId: input.manifestId || "manifest-v2", rowContract: { version: 2, format: "jsonl" }, arms, tasks: input.tasks || [], fixtures: input.fixtures || {}, pluginApiContract: contractValue(input.pluginApiContract), ...(input.seed == null ? {} : { seed: input.seed }), ...(input.repetitions == null ? {} : { repetitions: input.repetitions }) };
+
+  const manifest = {
+    ...VERSION_CONTRACT,
+    manifestId: input.manifestId || "manifest-v2",
+    rowContract: { version: 2, format: "jsonl" },
+    arms,
+    tasks: input.tasks || [],
+    fixtures: input.fixtures || {},
+    pluginApiContract: contractValue(input.pluginApiContract),
+    ...(input.seed == null ? {} : { seed: input.seed }),
+    ...(input.repetitions == null ? {} : { repetitions: input.repetitions })
+  };
+
   validateOrThrow(manifest, validateManifest, "manifest");
   return { ...manifest, manifestHash: canonicalHash(manifest) };
 }
-export function validateAndHashManifest(manifest) { const { manifestHash: _ignored, ...unsigned } = manifest; validateOrThrow(unsigned, validateManifest, "manifest"); return canonicalHash(unsigned); }
+
+export function validateAndHashManifest(manifest) {
+  const { manifestHash: _ignored, ...unsigned } = manifest;
+  validateOrThrow(unsigned, validateManifest, "manifest");
+  return canonicalHash(unsigned);
+}

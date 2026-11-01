@@ -13,6 +13,75 @@ import { isIP } from "node:net";
 
 export const MAX_INLINE_BYTES = 15 * 1024; // 15 KB safe ceiling for remote MCP execute_code
 
+// Strict SVG allowlists. Anything outside them is rejected rather than stripped,
+// so a caller never silently sends markup it did not intend.
+const ALLOWED_SVG_ELEMENTS = new Set([
+  "svg",
+  "g",
+  "path",
+  "circle",
+  "ellipse",
+  "rect",
+  "line",
+  "polyline",
+  "polygon",
+  "defs",
+  "lineargradient",
+  "radialgradient",
+  "stop",
+  "title",
+  "desc",
+  "image"
+]);
+
+const ALLOWED_SVG_ATTRIBUTES = new Set([
+  "xmlns",
+  "xmlns:xlink",
+  "width",
+  "height",
+  "viewbox",
+  "fill",
+  "stroke",
+  "stroke-width",
+  "fill-opacity",
+  "stroke-opacity",
+  "opacity",
+  "d",
+  "cx",
+  "cy",
+  "r",
+  "rx",
+  "ry",
+  "x",
+  "y",
+  "x1",
+  "y1",
+  "x2",
+  "y2",
+  "points",
+  "transform",
+  "id",
+  "class",
+  "offset",
+  "stop-color",
+  "stop-opacity",
+  "version",
+  "preserveaspectratio",
+  "href",
+  "xlink:href"
+]);
+
+const HREF_ATTRIBUTES = new Set(["href", "xlink:href"]);
+
+const REMOTE_REVIEW_MESSAGE =
+  "External SVG image references require explicit approval and live review; local URL " +
+  "validation is syntactic-only and does not guarantee SSRF safety, DNS, redirects, or " +
+  "runtime behavior.";
+
+const CLI_USAGE =
+  "Usage: node scripts/prepare-asset.mjs <file> [--js | --json] [--name=NAME] [--x=N] [--y=N] " +
+  "[--width=N] [--height=N] [--downscale] [--allow-remote-images] [--approve-remote-images]";
+
 export function parseImageHeader(buf) {
   if (!Buffer.isBuffer(buf) || buf.length < 10) return null;
 
@@ -193,7 +262,10 @@ function parseSvgAttributes(source) {
   let offset = 0;
   while (offset < source.length) {
     while (/\s/.test(source[offset] || "")) offset++;
-    if (offset >= source.length || source[offset] === "/") { if (source.slice(offset).replace(/\s/g, "")) throw new Error("Invalid SVG: malformed tag."); break; }
+    if (offset >= source.length || source[offset] === "/") {
+      if (source.slice(offset).replace(/\s/g, "")) throw new Error("Invalid SVG: malformed tag.");
+      break;
+    }
     const name = source.slice(offset).match(/^([:\w.-]+)/)?.[1];
     if (!name) throw new Error("Invalid SVG: malformed attribute.");
     offset += name.length;
@@ -220,8 +292,8 @@ export function cleanSvgMarkup(svgText, options = {}) {
   if (!/<svg(?:\s|>)/i.test(cleaned)) throw new Error("Invalid SVG: missing <svg> root element.");
   let hasExternalImages = false;
   if (strict) {
-    const allowed = new Set(["svg", "g", "path", "circle", "ellipse", "rect", "line", "polyline", "polygon", "defs", "lineargradient", "radialgradient", "stop", "title", "desc", "image"]);
-    const allowedAttributes = new Set(["xmlns", "xmlns:xlink", "width", "height", "viewbox", "fill", "stroke", "stroke-width", "fill-opacity", "stroke-opacity", "opacity", "d", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2", "points", "transform", "id", "class", "offset", "stop-color", "stop-opacity", "version", "preserveaspectratio", "href", "xlink:href"]);
+    const allowed = ALLOWED_SVG_ELEMENTS;
+    const allowedAttributes = ALLOWED_SVG_ATTRIBUTES;
     const stack = [];
     const tags = [...cleaned.matchAll(/<([^>]*)>/g)];
     if (!tags.length || tags[0][1].trim().match(/^\/?\s*svg\b/i) === null) throw new Error("Invalid SVG: root must be <svg>.");
@@ -242,12 +314,26 @@ export function cleanSvgMarkup(svgText, options = {}) {
       const attrs = parseSvgAttributes(tagBody.slice(name.length));
       for (const [rawName, value] of attrs) {
         const attr = rawName.toLowerCase();
-        if (!allowedAttributes.has(attr) || attr.startsWith("on") || ["src", "style"].includes(attr) || (attr === "href" || attr === "xlink:href") && element !== "image") throw new Error(`Invalid SVG: attribute "${rawName}" is not allowed.`);
-        if (/url\(|javascript:|data:|file:/i.test(value)) throw new Error("Invalid SVG: unsafe CSS or URI reference.");
-        if ((attr === "href" || attr === "xlink:href") && !validRemoteImage(value)) throw new Error("Invalid SVG: remote image URL is not an approved HTTPS reference.");
-        if ((attr === "href" || attr === "xlink:href") && element === "image") hasExternalImages = true;
+        const isHref = HREF_ATTRIBUTES.has(attr);
+        const disallowed =
+          !allowedAttributes.has(attr) ||
+          attr.startsWith("on") ||
+          ["src", "style"].includes(attr) ||
+          (isHref && element !== "image");
+        if (disallowed) throw new Error(`Invalid SVG: attribute "${rawName}" is not allowed.`);
+
+        if (/url\(|javascript:|data:|file:/i.test(value)) {
+          throw new Error("Invalid SVG: unsafe CSS or URI reference.");
+        }
+        if (isHref && !validRemoteImage(value)) {
+          throw new Error("Invalid SVG: remote image URL is not an approved HTTPS reference.");
+        }
+        if (isHref && element === "image") hasExternalImages = true;
       }
-      if (element === "image" && !attrs.some(([attr]) => ["href", "xlink:href"].includes(attr.toLowerCase()))) throw new Error("Invalid SVG: image requires an HTTPS reference.");
+
+      const imageWithoutHref =
+        element === "image" && !attrs.some(([attr]) => HREF_ATTRIBUTES.has(attr.toLowerCase()));
+      if (imageWithoutHref) throw new Error("Invalid SVG: image requires an HTTPS reference.");
       if (!selfClosing) stack.push(element);
     }
     if (cleaned.slice(cursor).trim() || stack.length) throw new Error("Invalid SVG: incomplete SVG element tree.");
@@ -276,7 +362,7 @@ export function prepareAsset(filePath, options = {}) {
     const svgBytes = Buffer.byteLength(svg, "utf8");
     if (svgBytes > MAX_INLINE_BYTES) throw new Error(`Asset "${assetName}" exceeds the 15 KB remote MCP base64 ceiling.`);
     if (hasExternalImages && options.approveRemoteImages !== true) {
-      const reviewMessage = "External SVG image references require explicit approval and live review; local URL validation is syntactic-only and does not guarantee SSRF safety, DNS, redirects, or runtime behavior.";
+      const reviewMessage = REMOTE_REVIEW_MESSAGE;
       return {
         kind: "svg",
         name: assetName,
@@ -403,7 +489,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const [filePath] = nonFlags;
 
   if (!filePath) {
-    console.error("Usage: node scripts/prepare-asset.mjs <file> [--js | --json] [--name=NAME] [--x=N] [--y=N] [--width=N] [--height=N] [--downscale] [--allow-remote-images] [--approve-remote-images]");
+    console.error(CLI_USAGE);
     process.exit(2);
   }
 

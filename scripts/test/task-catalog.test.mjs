@@ -4,7 +4,16 @@ import { loadAndValidateCatalog, validateTaskCatalog, TASK_IDS } from "../../eva
 
 test("v2 catalog retains all tasks and closed metadata", () => {
   const catalog = loadAndValidateCatalog();
-  assert.deepEqual(catalog.tasks.map(task => task.id), TASK_IDS);
+  assert.deepEqual(
+    catalog.tasks.map(task => task.id),
+    TASK_IDS
+  );
   assert.equal(validateTaskCatalog(catalog).valid, true);
-  assert.ok(catalog.tasks.every(task => task.verifierId && task.verifierVersion === 2 && task.legacyVerifierHash && !JSON.stringify(task).includes("verify")));
+
+  for (const task of catalog.tasks) {
+    assert.ok(task.verifierId, `${task.id} needs a verifier id`);
+    assert.equal(task.verifierVersion, 2);
+    assert.ok(task.legacyVerifierHash, `${task.id} needs a v1 provenance hash`);
+    assert.doesNotMatch(JSON.stringify(task), /verify/, `${task.id} must carry no executable verifier`);
+  }
 });

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateTokens } from "./token-validation.mjs";
@@ -122,6 +122,34 @@ if (/```[^]*?@latest[^]*?```/m.test(docText)) {
 }
 if (/\b(?:is|acts as|serves as)\s+(?:a\s+)?(?:general\s+)?replacement\s+for\s+(?:MCP|AI Kit)/i.test(docText)) {
   errors.push("documentation: unsupported replacement/production claim");
+}
+
+// Line-length gate. The statistics and schema modules were previously written as
+// single 300-700 character lines, which parse fine but cannot be reviewed in a
+// diff. Lines that are an embedded generated-source string (they start with a
+// backtick) are exempt, because splitting them would change the emitted code.
+const MAX_LINE_LENGTH = 160;
+const SOURCE_DIRS = ["scripts", "evals"];
+
+function sourceFiles(dir) {
+  const files = [];
+  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+    const relative = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) files.push(...sourceFiles(relative));
+    else if (entry.name.endsWith(".mjs")) files.push(relative);
+  }
+  return files;
+}
+
+for (const dir of SOURCE_DIRS) {
+  for (const file of sourceFiles(dir)) {
+    const lines = readFileSync(join(root, file), "utf8").split("\n");
+    lines.forEach((line, index) => {
+      if (line.length <= MAX_LINE_LENGTH) return;
+      if (line.trimStart().startsWith("`")) return;
+      errors.push(`${file}:${index + 1}: line is ${line.length} characters (max ${MAX_LINE_LENGTH})`);
+    });
+  }
 }
 
 // Relative markdown links must resolve on disk. A skill that points at a missing

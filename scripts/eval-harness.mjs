@@ -1,3 +1,13 @@
+// Evaluation harness CLI.
+//
+//   setup [--v2 ...]            emit the execute_code fixture reset snippet
+//   verify <T01..T13>           run a shell verifier, or emit a Penpot verifier contract
+//   stats --in=<results.jsonl>  aggregate attempts into Wilson intervals
+//   record [--format=jsonl]     normalize JSONL on stdin, dropping invalid rows
+//   migrate --in=<tasks-v1>     hash-checked migration of a v1 task catalog
+//
+// Statistics live in evals/stats.mjs and result parsing in evals/results.mjs.
+// This file is a CLI shell over them and holds no second implementation.
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -6,24 +16,149 @@ import { loadAndValidateCatalog, getTask, migrateLegacyTasks } from "../evals/ta
 import { verifyShellArtifact } from "../evals/verifiers/shell.mjs";
 import { aggregateStats, formatStatsMarkdown } from "../evals/stats.mjs";
 import { readResults, stringifyJsonl } from "../evals/results.mjs";
+
 export { generateFixtureResetCodeV2 };
+
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
-const tasksPath = join(rootDir, "evals/tasks.json");
-export function loadTasksConfig() { return JSON.parse(readFileSync(tasksPath, "utf8")); }
-export function generateFixtureResetCode() { return [`if (!penpot.currentPage) return { status: "no_page", error: "No Penpot page is focused." };`, `const page = penpot.currentPage;`, `const stale = penpotUtils.findShapes(s => typeof s.name === "string" && s.name.startsWith("EVAL_"), page.root);`, `let removed = 0;`, `for (const s of stale) { try { s.remove(); removed++; } catch {} }`, `const existingBoards = penpotUtils.findShapes(s => s.type === "board", page.root);`, `if (existingBoards.length === 0) { const base = penpot.createBoard(); base.name = "Baseline_Screen"; base.x = 500; base.y = 0; base.resize(375, 812); base.fills = [{ fillColor: "#F8FAFC", fillOpacity: 1 }]; }`, `const fixBoard = penpot.createBoard(); fixBoard.name = "EVAL_FIX_Board"; fixBoard.x = 0; fixBoard.y = 0; fixBoard.resize(400, 300); fixBoard.fills = [{ fillColor: "#FFFFFF", fillOpacity: 1 }];`, `for (let i = 0; i < 3; i++) { const r = penpot.createRectangle(); r.name = "EVAL_FIX_Rect_" + (i + 1); r.resize(80, 60); r.fills = [{ fillColor: "#FF0000", fillOpacity: 1 }]; fixBoard.appendChild(r); penpotUtils.setParentXY(r, 20 + i * 110, 40); }`, `const t12 = penpot.createRectangle(); t12.name = "EVAL_T12_old"; t12.x = 0; t12.y = 360; t12.resize(120, 60); t12.opacity = 1; t12.fills = [{ fillColor: "#3B82F6", fillOpacity: 1 }];`, `return { status: "ready", removed, fixtures: ["EVAL_FIX_Board", "EVAL_T12_old"] };`].join("\n"); }
-export function getTaskVerifier(taskId) { const task = getTask(taskId); return { id: task.id, category: task.category, control: Boolean(task.control), prompt: task.prompt, verify: { type: task.verifierId === "task.t10" || task.verifierId === "task.t11" ? "shell" : "penpot", verifierId: task.verifierId, version: task.verifierVersion, assertions: task.assertions, selector: task.selector, snapshotContract: task.snapshotContract } }; }
-export function runShellVerifier(taskId) { return verifyShellArtifact(taskId, rootDir); }
-export function wilsonInterval(successes, total, z = 1.959963984540054) { if (total <= 0) return { successes: 0, total: 0, rate: 0, lower: 0, upper: 0 }; const p = successes / total, z2 = z * z, denom = 1 + z2 / total, center = (p + z2 / (2 * total)) / denom, halfWidth = z * Math.sqrt((p * (1 - p) + z2 / (4 * total)) / total) / denom, round = n => Math.round(Math.max(0, Math.min(1, n)) * 1000) / 10; return { successes, total, rate: round(p), lower: round(center - halfWidth), upper: round(center + halfWidth) }; }
-export function analyzeEvalCsv(csvText) { const rows = readResults(csvText, "csv").rows.map(item => item.row); const byArm = {}, byArmCategory = {}; for (const arm of [...new Set(rows.map(row => row.arm))].sort()) { const armRows = rows.filter(row => row.arm === arm), treatment = armRows.filter(row => !getTask(row.taskId).control), controls = armRows.filter(row => getTask(row.taskId).control); byArm[arm] = { overall: wilsonInterval(armRows.filter(row => row.pass).length, armRows.length), treatment: wilsonInterval(treatment.filter(row => row.pass).length, treatment.length), control: wilsonInterval(controls.filter(row => row.pass).length, controls.length) }; byArmCategory[arm] = {}; for (const category of [...new Set(armRows.map(row => getTask(row.taskId).category))].sort()) { const categoryRows = armRows.filter(row => getTask(row.taskId).category === category); byArmCategory[arm][category] = wilsonInterval(categoryRows.filter(row => row.pass).length, categoryRows.length); } } return { totalRuns: rows.length, byArm, byArmCategory }; }
-export function formatEvalReportMarkdown(report) { const lines = ["# Evaluation Statistical Summary (Wilson 95% CI)", "", "| Arm | Group | Pass / Total | Rate (%) | 95% Wilson CI |", "| --- | --- | --- | --- | --- |"]; for (const [arm, groups] of Object.entries(report.byArm)) for (const [group, stat] of Object.entries(groups)) if (stat.total) lines.push(`| ${arm} | ${group} | ${stat.successes}/${stat.total} | ${stat.rate}% | [${stat.lower}%, ${stat.upper}%] |`); lines.push("", "## Breakdown by Category", "", "| Arm | Category | Pass / Total | Rate (%) | 95% Wilson CI |", "| --- | --- | --- | --- | --- |"); for (const [arm, categories] of Object.entries(report.byArmCategory)) for (const [category, stat] of Object.entries(categories)) lines.push(`| ${arm} | ${category} | ${stat.successes}/${stat.total} | ${stat.rate}% | [${stat.lower}%, ${stat.upper}%] |`); return `${lines.join("\n")}\n`; }
-function option(name, fallback) { const arg = process.argv.slice(2).find(item => item.startsWith(`--${name}=`)); return arg ? arg.slice(name.length + 3) : fallback; }
+
+const SHELL_VERIFIERS = new Set(["task.t10", "task.t11"]);
+
+/**
+ * Bootstrap reset. Creates the fixture set from nothing, for the first run on a
+ * fresh page when no expected fingerprint exists yet. Once a baseline is
+ * recorded, use generateFixtureResetCodeV2, which verifies what it created
+ * before persisting fixture metadata.
+ */
+export function generateFixtureResetCode() {
+  return [
+    `if (!penpot.currentPage) return { status: "no_page", error: "No Penpot page is focused." };`,
+    `const page = penpot.currentPage;`,
+    `const stale = penpotUtils.findShapes(s => typeof s.name === "string" && s.name.startsWith("EVAL_"), page.root);`,
+    `let removed = 0;`,
+    `for (const s of stale) { try { s.remove(); removed++; } catch {} }`,
+    `const existingBoards = penpotUtils.findShapes(s => s.type === "board", page.root);`,
+    `if (existingBoards.length === 0) { const base = penpot.createBoard(); base.name = "Baseline_Screen"; base.x = 500; base.y = 0; base.resize(375, 812); base.fills = [{ fillColor: "#F8FAFC", fillOpacity: 1 }]; }`,
+    `const fixBoard = penpot.createBoard(); fixBoard.name = "EVAL_FIX_Board"; fixBoard.x = 0; fixBoard.y = 0; fixBoard.resize(400, 300); fixBoard.fills = [{ fillColor: "#FFFFFF", fillOpacity: 1 }];`,
+    `for (let i = 0; i < 3; i++) { const r = penpot.createRectangle(); r.name = "EVAL_FIX_Rect_" + (i + 1); r.resize(80, 60); r.fills = [{ fillColor: "#FF0000", fillOpacity: 1 }]; fixBoard.appendChild(r); penpotUtils.setParentXY(r, 20 + i * 110, 40); }`,
+    `const t12 = penpot.createRectangle(); t12.name = "EVAL_T12_old"; t12.x = 0; t12.y = 360; t12.resize(120, 60); t12.opacity = 1; t12.fills = [{ fillColor: "#3B82F6", fillOpacity: 1 }];`,
+    `return { status: "ready", removed, fixtures: ["EVAL_FIX_Board", "EVAL_T12_old"] };`
+  ].join("\n");
+}
+
+export function getTaskVerifier(taskId) {
+  const task = getTask(taskId);
+  return {
+    id: task.id,
+    category: task.category,
+    control: Boolean(task.control),
+    prompt: task.prompt,
+    verify: {
+      type: SHELL_VERIFIERS.has(task.verifierId) ? "shell" : "penpot",
+      verifierId: task.verifierId,
+      version: task.verifierVersion,
+      assertions: task.assertions,
+      selector: task.selector,
+      snapshotContract: task.snapshotContract
+    }
+  };
+}
+
+export function runShellVerifier(taskId) {
+  return verifyShellArtifact(taskId, rootDir);
+}
+
+function option(name, fallback) {
+  const arg = process.argv.slice(2).find(item => item.startsWith(`--${name}=`));
+  return arg ? arg.slice(name.length + 3) : fallback;
+}
+
+function commandSetup() {
+  if (!process.argv.includes("--v2")) {
+    process.stdout.write(`${generateFixtureResetCode()}\n`);
+    return;
+  }
+  const code = generateFixtureResetCodeV2({
+    expectedPageId: option("page-id", "EXPECTED_PAGE_ID"),
+    fixtureManifestHash: option("fixture-hash", "EXPECTED_FIXTURE_HASH"),
+    recipeVersion: option("recipe", "2"),
+    expectedFingerprint: option("fingerprint", "EXPECTED_FINGERPRINT")
+  });
+  process.stdout.write(`${code}\n`);
+}
+
+function commandVerify(taskId) {
+  const task = getTaskVerifier(taskId);
+  if (task.verify.type === "shell") {
+    const result = runShellVerifier(taskId);
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    process.exitCode = result.pass ? 0 : 1;
+    return;
+  }
+  // Penpot verifiers need a connected plugin. Emit the contract and mark it
+  // unavailable rather than implying a result the harness cannot observe.
+  process.stdout.write(
+    `${JSON.stringify(
+      {
+        ...task,
+        status: "unavailable",
+        reason: "live-required",
+        recordFormat: "jsonl-v2",
+        verifier: task.verify
+      },
+      null,
+      2
+    )}\n`
+  );
+}
+
+function commandStats(positional) {
+  const input = option("in", positional);
+  if (!input) throw new Error("stats requires --in=<results-v2.jsonl>");
+  const manifestPath = option("manifest", null);
+  const manifest = manifestPath ? JSON.parse(readFileSync(manifestPath, "utf8")) : null;
+  const catalog = loadAndValidateCatalog();
+  const categories = Object.fromEntries(catalog.tasks.map(task => [task.id, task.category]));
+  const report = aggregateStats(readFileSync(input, "utf8"), { categories, manifest });
+  if (manifest) {
+    report.manifest = {
+      manifestId: manifest.manifestId || "external-manifest",
+      schemaVersion: manifest.schemaVersion || null,
+      status: manifest.liveStatus || "provided"
+    };
+  }
+  const asJson = option("format", "markdown") === "json";
+  process.stdout.write(asJson ? `${JSON.stringify(report, null, 2)}\n` : formatStatsMarkdown(report));
+}
+
+function commandRecord() {
+  const parsed = readResults(readFileSync(0, "utf8"));
+  process.stdout.write(stringifyJsonl(parsed.rows.filter(item => item.valid).map(item => item.row)));
+}
+
+function commandMigrate(positional) {
+  const source = JSON.parse(readFileSync(option("in", positional), "utf8"));
+  const mapping = JSON.parse(readFileSync(join(rootDir, "evals/legacy-verifier-map.json"), "utf8"));
+  process.stdout.write(`${JSON.stringify(migrateLegacyTasks(source, mapping), null, 2)}\n`);
+}
+
+const USAGE =
+  "Usage: setup [--v2] | verify <T01..T13> | stats --in=<results-v2.jsonl> [--format=json|markdown] | record | migrate --in=<tasks-v1.json>";
+
 function cli() {
   const [command, positional] = process.argv.slice(2);
-  if (command === "setup") { if (process.argv.includes("--v2")) process.stdout.write(`${generateFixtureResetCodeV2({ expectedPageId: option("page-id", "EXPECTED_PAGE_ID"), fixtureManifestHash: option("fixture-hash", "EXPECTED_FIXTURE_HASH"), recipeVersion: option("recipe", "2"), expectedFingerprint: option("fingerprint", "EXPECTED_FINGERPRINT") })}\n`); else process.stdout.write(`${generateFixtureResetCode()}\n`); return; }
-  if (command === "verify" && positional) { const task = getTaskVerifier(positional); if (task.verify.type === "shell") { const result = runShellVerifier(positional); process.stdout.write(`${JSON.stringify(result, null, 2)}\n`); process.exitCode = result.pass ? 0 : 1; } else process.stdout.write(`${JSON.stringify({ ...task, status: "unavailable", reason: "live-required", legacyAdapter: { version: 2, verifierId: task.verify.verifierId, assertions: task.verify.assertions, status: "live-required", recordFormat: "jsonl-v2" }, verifier: task.verify }, null, 2)}\n`); return; }
-  if (command === "stats") { const input = option("in", positional); if (!input) throw new Error("stats requires --in=<results-v2.jsonl> or a legacy CSV path"); const manifestPath = option("manifest", null); const manifest = manifestPath ? JSON.parse(readFileSync(manifestPath, "utf8")) : null; const catalog = loadAndValidateCatalog(); const categories = Object.fromEntries(catalog.tasks.map(task => [task.id, task.category])); const report = aggregateStats(readFileSync(input, "utf8"), { format: input.endsWith(".csv") ? "csv" : "jsonl", categories, manifest }); if (manifest) report.manifest = { manifestId: manifest.manifestId || "external-manifest", schemaVersion: manifest.schemaVersion || null, status: manifest.liveStatus || "provided" }; process.stdout.write(option("format", "markdown") === "json" ? `${JSON.stringify(report, null, 2)}\n` : formatStatsMarkdown(report)); return; }
-  if (command === "record") { const parsed = readResults(readFileSync(0, "utf8"), option("format", "jsonl")); process.stdout.write(stringifyJsonl(parsed.rows.filter(item => item.valid).map(item => item.row))); return; }
-  if (command === "migrate") { const source = JSON.parse(readFileSync(option("in", positional), "utf8")); const mapping = JSON.parse(readFileSync(join(rootDir, "evals/legacy-verifier-map.json"), "utf8")); process.stdout.write(`${JSON.stringify(migrateLegacyTasks(source, mapping), null, 2)}\n`); return; }
-  throw new Error("Usage: setup [--v2] | verify <T01..T13> | stats --in=<results> [--format=json|markdown] | record | migrate --in=<tasks-v1.json>");
+  if (command === "setup") return commandSetup();
+  if (command === "verify" && positional) return commandVerify(positional);
+  if (command === "stats") return commandStats(positional);
+  if (command === "record") return commandRecord();
+  if (command === "migrate") return commandMigrate(positional);
+  throw new Error(USAGE);
 }
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) { try { cli(); } catch (error) { console.error(error.message); process.exit(2); } }
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  try {
+    cli();
+  } catch (error) {
+    console.error(error.message);
+    process.exit(2);
+  }
+}

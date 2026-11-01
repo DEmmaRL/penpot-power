@@ -1,12 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  generateFixtureResetCode,
-  getTaskVerifier,
-  wilsonInterval,
-  analyzeEvalCsv,
-  formatEvalReportMarkdown
-} from "../eval-harness.mjs";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { generateFixtureResetCode, getTaskVerifier } from "../eval-harness.mjs";
+
+const root = join(fileURLToPath(new URL(".", import.meta.url)), "../..");
 
 test("generateFixtureResetCode cleans stale EVAL_* shapes and creates EVAL_FIX_Board + EVAL_T12_old", () => {
   const code = generateFixtureResetCode();
@@ -21,41 +20,38 @@ test("generateFixtureResetCode cleans stale EVAL_* shapes and creates EVAL_FIX_B
   };
 
   const mockPenpot = {
-    currentPage: {
-      id: "page-1",
-      name: "EvalPage",
-      root: { id: "root", children: [] }
-    },
+    currentPage: { id: "page-1", name: "EvalPage", root: { id: "root", children: [] } },
     createBoard() {
-      const b = {
+      const board = {
         type: "board",
         children: [],
         resize(w, h) {
           this.width = w;
           this.height = h;
         },
-        appendChild(c) {
-          this.children.push(c);
+        appendChild(child) {
+          this.children.push(child);
         }
       };
-      createdShapes.push(b);
-      return b;
+      createdShapes.push(board);
+      return board;
     },
     createRectangle() {
-      const r = {
+      const rect = {
         type: "rectangle",
         resize(w, h) {
           this.width = w;
           this.height = h;
         }
       };
-      createdShapes.push(r);
-      return r;
+      createdShapes.push(rect);
+      return rect;
     }
   };
+
   const mockUtils = {
-    findShapes(pred) {
-      return [staleShape, ...createdShapes].filter(pred);
+    findShapes(predicate) {
+      return [staleShape, ...createdShapes].filter(predicate);
     },
     setParentXY(shape, x, y) {
       shape.parentX = x;
@@ -63,11 +59,10 @@ test("generateFixtureResetCode cleans stale EVAL_* shapes and creates EVAL_FIX_B
     }
   };
 
-  const fn = new Function("penpot", "penpotUtils", code);
-  const res = fn(mockPenpot, mockUtils);
+  const result = new Function("penpot", "penpotUtils", code)(mockPenpot, mockUtils);
 
-  assert.equal(res.status, "ready");
-  assert.equal(res.removed, 1);
+  assert.equal(result.status, "ready");
+  assert.equal(result.removed, 1);
   assert.equal(removedCount, 1);
 
   const fixBoard = createdShapes.find(s => s.name === "EVAL_FIX_Board");
@@ -81,7 +76,7 @@ test("generateFixtureResetCode cleans stale EVAL_* shapes and creates EVAL_FIX_B
   assert.equal(t12.opacity, 1);
 });
 
-test("getTaskVerifier returns task metadata and verifier for T01..T13", () => {
+test("getTaskVerifier returns task metadata and verifier type for T01..T13", () => {
   const t03 = getTaskVerifier("T03");
   assert.equal(t03.id, "T03");
   assert.equal(t03.category, "create");
@@ -90,38 +85,21 @@ test("getTaskVerifier returns task metadata and verifier for T01..T13", () => {
 
   const t12 = getTaskVerifier("t12");
   assert.equal(t12.control, true);
+
+  // T10 and T11 assert against files on disk, so they run without a live canvas.
+  assert.equal(getTaskVerifier("T10").verify.type, "shell");
+  assert.equal(getTaskVerifier("T11").verify.type, "shell");
 });
 
-test("wilsonInterval computes accurate 95% confidence bounds", () => {
-  const perfect = wilsonInterval(10, 10);
-  assert.equal(perfect.rate, 100);
-  assert.equal(perfect.upper, 100);
-  assert.ok(perfect.lower > 70 && perfect.lower < 75); // ~72.2%
-
-  const half = wilsonInterval(5, 10);
-  assert.equal(half.rate, 50);
-  assert.ok(half.lower > 23 && half.upper < 77);
+test("the harness holds no second statistics implementation", () => {
+  const harness = readFileSync(join(root, "scripts/eval-harness.mjs"), "utf8");
+  for (const removed of ["wilsonInterval", "analyzeEvalCsv", "formatEvalReportMarkdown", "1.959963984540054"]) {
+    assert.doesNotMatch(harness, new RegExp(removed), `${removed} must live only in evals/stats.mjs`);
+  }
+  assert.match(harness, /from "\.\.\/evals\/stats\.mjs"/);
 });
 
-test("analyzeEvalCsv and formatEvalReportMarkdown summarize runs per arm, category, and control", () => {
-  const csv = [
-    "order,rep,task,arm,pass,execute_code_calls,execute_code_errors,seconds,human_intervention",
-    "1,1,T01,A,false,3,1,20,no",
-    "2,1,T01,B,true,1,0,8,no",
-    "3,1,T03,A,false,4,2,35,no",
-    "4,1,T03,B,true,2,0,12,no",
-    "5,1,T12,A,true,1,0,7,no",
-    "6,1,T12,B,true,1,0,6,no"
-  ].join("\n");
-
-  const report = analyzeEvalCsv(csv);
-  assert.equal(report.totalRuns, 6);
-  assert.equal(report.byArm.A.treatment.rate, 0);
-  assert.equal(report.byArm.B.treatment.rate, 100);
-  assert.equal(report.byArm.A.control.rate, 100);
-  assert.equal(report.byArm.B.control.rate, 100);
-
-  const md = formatEvalReportMarkdown(report);
-  assert.match(md, /Wilson 95% CI/);
-  assert.match(md, /\| B \| treatment \| 2\/2 \| 100%/);
+test("results parsing accepts only JSONL v2", async () => {
+  const { readResults } = await import("../../evals/results.mjs");
+  assert.throws(() => readResults("task,arm,pass\nT01,direct-mcp,true\n", "csv"), /Only JSONL v2/);
 });

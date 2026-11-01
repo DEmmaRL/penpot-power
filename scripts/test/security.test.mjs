@@ -4,7 +4,14 @@ import { cleanSvgMarkup, prepareAsset } from "../prepare-asset.mjs";
 import { join } from "node:path";
 
 test("strict SVG rejects namespaces with dangerous entities, CSS, references, handlers, and foreignObject", () => {
-  for (const payload of ["<!DOCTYPE svg><svg></svg>", "<svg onload=\"alert(1)\"></svg>", "<svg><foreignObject /></svg>", "<svg><style>.x{fill:url(data:image/png;base64,x)}</style></svg>", "<svg><image href=\"https://example.com/x.png\" /></svg>"]) {
+  const payloads = [
+    "<!DOCTYPE svg><svg></svg>",
+    '<svg onload="alert(1)"></svg>',
+    "<svg><foreignObject /></svg>",
+    "<svg><style>.x{fill:url(data:image/png;base64,x)}</style></svg>",
+    '<svg><image href="https://example.com/x.png" /></svg>'
+  ];
+  for (const payload of payloads) {
     assert.throws(() => cleanSvgMarkup(payload, { strict: true }), /Invalid SVG/);
   }
 });
