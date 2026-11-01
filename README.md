@@ -6,15 +6,16 @@ the open-source design and prototyping platform.
 
 It wraps the **official hosted Penpot MCP server** and bundles specialized skills
 and zero-dependency Node.js utilities for connecting to live design files,
-inspecting hierarchy, auditing token & WCAG accessibility compliance, creating
+inspecting hierarchy, auditing token and WCAG accessibility compliance, creating
 responsive Flex/Grid boards and components, syncing local workspace assets
-(SVGs, PNGs, bidirectional design tokens), and generating implementation-oriented code with explicit live verification boundaries.
+(SVGs, PNGs, bidirectional design tokens), and generating implementation-oriented
+code with explicit live verification boundaries.
 
 Built on the [Agent Plugins v1.0.0](https://agent-plugins.org/) specification.
 
 ---
 
-## Features & Bundled Skills
+## Features and bundled skills
 
 Mention Penpot in your prompt (for example, *"inspect my Penpot file"*,
 *"create a login screen in Penpot"*, *"upload `assets/logo.svg` to Penpot"*, or
@@ -23,52 +24,82 @@ loading only the relevant skill and tools:
 
 | Skill | Purpose |
 | --- | --- |
-| `connection-setup` | Live canvas healthcheck probe, diagnostic decision tree, and step-by-step recovery protocols for suspended browser tabs and disconnected plugins. |
-| `read-inspect` | Explores pages, audits token & accessibility compliance (Headless Design Linter with bound token tracking, 4px/8px grid checks, WCAG AA contrast, and 24×24 touch targets), walks the shape tree, and exports previews (`export_shape`). |
-| `create-modify` | Builds and updates boards, typography, library components (`createComponent` / `instance()`), interactive prototyping flows (`addInteraction`), and responsive Flex/Grid layouts (`addFlexLayout`, `addGridLayout`), plus bulk color replacement (`penpot.replaceColor`). |
-| `asset-and-token-sync` | Sends local repository assets (`.svg` vectors, raster images) into Penpot via `scripts/prepare-asset.mjs`, and syncs design tokens bidirectionally in standard W3C DTCG format (`$value`, `$type`, `$extensions`) or raw sets (`{ sets: [...] }`). |
-| `design-to-code` | Extracts CSS, `@font-face` rules, and HTML/SVG markup, coupled with deterministic W3C DTCG token compilers (`scripts/tokens-to-css.mjs` and `scripts/css-to-tokens.mjs`). |
+| `connection-setup` | Live canvas healthcheck probe, diagnostic decision tree, and recovery protocols for suspended browser tabs and disconnected plugins. |
+| `read-inspect` | Explores pages, audits token and accessibility compliance (bound-token tracking, 4px/8px grid checks, WCAG AA contrast, 24×24 touch targets), walks the shape tree, and exports previews. |
+| `create-modify` | Builds and updates boards, typography, library components (`createComponent` / `instance()`), prototyping flows (`addInteraction`), and responsive Flex/Grid layouts, plus bulk color replacement (`penpot.replaceColor`). |
+| `asset-and-token-sync` | Sends local repository assets (`.svg` vectors, raster images) into Penpot via `scripts/prepare-asset.mjs`, and syncs design tokens bidirectionally in W3C DTCG format or raw sets. |
+| `design-to-code` | Extracts CSS, `@font-face` rules, and HTML/SVG markup, coupled with the deterministic token compilers. |
+
+Each skill body stays short so activating it is cheap. The detailed API rules sit
+in `references/` files that load only when the skill needs them:
+
+| Reference | Contents |
+| --- | --- |
+| `create-modify/references/plugin-api-rules.md` | The Plugin API behavior that causes most failed writes, plus grid, component and interaction patterns. |
+| `create-modify/references/design-defaults.md` | Fallback scales and review checklists for files with no design system. |
+| `read-inspect/references/inspection-recipes.md` | Read-only hierarchy, query, discovery and audit recipes. |
+| `asset-and-token-sync/references/asset-recipes.md` | Asset method decision tree, anti-patterns, and token commands. |
+| `design-to-code/references/extraction-recipes.md` | Generator signatures, icon handling, and fidelity checks. |
+| `connection-setup/references/troubleshooting.md` | Key handling, remote versus local, and recovery detail. |
 
 ---
 
-## Deterministic CLI Scripts (`scripts/`)
+## Deterministic CLI scripts (`scripts/`)
 
-All scripts run on Node.js ≥ 18 with **zero external npm dependencies** and are covered by 38 automated unit tests (`npm test`):
+All scripts run on Node.js ≥ 18 with **zero external npm dependencies** and are
+covered by the unit tests in `scripts/test/` (`npm test`):
 
 | Script | Purpose |
 | --- | --- |
-| `scripts/tokens-to-css.mjs` | Forward compiler: converts W3C DTCG (`$value`, `$type`) or Penpot `sets` exports into `:root` CSS custom properties, Tailwind v4 `@theme` blocks (`--color-*`, `--text-*`, `--font-*`, `--radius-*`, `--spacing-*`), or Tailwind v3 JS configs (`--tailwind`). |
-| `scripts/css-to-tokens.mjs` | Reverse compiler: parses existing CSS (`:root` / `@theme`) or DTCG JSON into W3C DTCG JSON (`--dtcg`) or a ready-to-run `execute_code` JS script (`--penpot-js`) that populates `penpot.library.local.tokens`. |
-| `scripts/prepare-asset.mjs` | Cross-platform asset bridge: cleans `.svg` files, parses `.png`/`.jpg`/`.webp`/`.gif` binary header dimensions without native dependencies, enforces the 15 KB remote MCP ceiling, and outputs ready-to-run `execute_code` snippets. |
-| `scripts/runtime-helpers.mjs` | Generates a compact helper suite for `storage.helpers` inside `execute_code` (`healthcheck`, `nextBoardPosition`, `contrastRatio`, `auditPage`, `exportTokensDtcg`, `exportTokensRawSets`). |
-| `scripts/eval-harness.mjs` | Evaluation CLI: generates 1-click Penpot fixture resets (`setup`), runs task verifiers (`verify T01..T13`), and computes Wilson 95% confidence intervals from evaluation CSV logs (`stats`). |
+| `tokens-to-css.mjs` | Forward compiler: W3C DTCG (`$value`, `$type`) or Penpot `sets` exports into `:root` custom properties, Tailwind v4 `@theme` blocks, or a Tailwind v3 JS config (`--tailwind`). |
+| `css-to-tokens.mjs` | Reverse compiler: `:root` / `@theme` CSS or DTCG JSON into W3C DTCG JSON (`--dtcg`) or a ready-to-run `execute_code` script (`--penpot-js`) that populates `penpot.library.local.tokens`. |
+| `prepare-asset.mjs` | Cross-platform asset bridge: strict SVG validation, PNG/JPEG/WebP/GIF header parsing with no native dependencies, the 15 KB inline ceiling, and ready-to-run `execute_code` snippets. |
+| `runtime-helpers.mjs` | Generates the `storage.helpers` suite for `execute_code` (`healthcheck`, `nextBoardPosition`, `contrastRatio`, `auditPage`, `exportTokensDtcg`, `exportTokensRawSets`). |
+| `eval-harness.mjs` | Evaluation CLI: fixture resets, task verifiers, and Wilson 95% interval statistics over JSONL v2 results. |
+| `validate-repo.mjs` | Local contract gate: JSON validity, zero runtime dependencies, manifest version agreement, task catalog, evidence vocabulary, resolvable doc links, and a source line-length limit. |
+
+See [`examples/`](examples/README.md) for a committed token export with its three
+compiled outputs and a reverse-compiled round trip. `npm test` regenerates them
+and fails if the bytes differ, so the determinism claim has a test behind it.
 
 ---
 
-## What this Power Adds over Raw MCP
+## What this power adds over raw MCP
 
 A common question is: *"Why use this power if Penpot already provides an MCP server?"*
 
-1. **Bidirectional W3C DTCG Token Compilers (`tokens-to-css.mjs` & `css-to-tokens.mjs`):**
-   Standardized on the official W3C Design Tokens Community Group format (`$value`, `$type`, `$extensions`). Converts token exports into CSS variables (`:root`), Tailwind v4 `@theme` blocks, or Tailwind v3 configuration modules deterministically—and reverse-compiles project CSS back into Penpot's token catalog without LLM transcription errors.
-2. **Headless Token, Grid & Accessibility Audit (Design Linter):**
-   Scans boards for bound vs. unbound tokens (`shape.tokens`), off-system fill/stroke colors, off-scale font sizes, off-grid flex spacing, WCAG AA text contrast ratios, and undersized touch targets (< 24×24 px) before generating code.
-3. **Cross-Platform Asset Bridge (`prepare-asset.mjs`):**
-   Eliminates macOS-only shell assumptions by parsing PNG/JPEG/WebP/GIF headers and cleaning SVGs in pure Node.js while strictly guarding the 15 KB inline payload boundary.
-4. **Actionable Connection & Tab Suspension Recovery:**
-   Hosted Penpot MCP sessions frequently drop when the browser suspends the background tab. Instead of leaving the agent stuck with opaque socket errors, `connection-setup` executes a diagnostic probe and provides step-by-step recovery instructions to wake and pin the tab.
-5. **Hardened API Guardrails:**
-   Enforces non-obvious Penpot Plugin API rules (e.g. read-only `width`/`height`, immutable `fills` arrays, `growType` settling delays, preserved child ordering in flex layouts, and CSS Grid cell placement) that are not documented in the MCP tool descriptions.
+1. **Bidirectional W3C DTCG token compilers.** Standardized on the official
+   Design Tokens Community Group format (`$value`, `$type`, `$extensions`).
+   Converts token exports into CSS variables, Tailwind v4 `@theme` blocks, or
+   Tailwind v3 configuration deterministically, and reverse-compiles project CSS
+   back into Penpot's token catalog without LLM transcription errors.
+2. **Headless token, grid and accessibility audit.** Scans boards for bound
+   versus unbound tokens (`shape.tokens`), off-system fill and stroke colors,
+   off-scale font sizes, off-grid flex spacing, WCAG AA text contrast, and
+   interactive targets under 24×24 px before generating code.
+3. **Cross-platform asset bridge.** Parses PNG/JPEG/WebP/GIF headers and
+   validates SVGs in pure Node.js, guarding the 15 KB inline payload boundary.
+4. **Connection and tab-suspension recovery.** Hosted MCP sessions drop when the
+   browser suspends the background tab. `connection-setup` runs a diagnostic
+   probe and gives step-by-step recovery instructions instead of leaving the
+   agent stuck on an opaque socket error.
+5. **Hardened API guardrails.** Encodes non-obvious Penpot Plugin API rules that
+   the MCP tool descriptions do not state: read-only `width`/`height`, `fills`
+   arrays that cannot be mutated in place, `growType` resetting on `resize()` and
+   its settling delay, which flex call preserves child ordering, and 1-based CSS
+   Grid cell placement. These live in
+   [`plugin-api-rules.md`](skills/create-modify/references/plugin-api-rules.md).
 
 ## Requirements
 
 - **Kiro IDE** with Powers and MCP support.
-- **A Penpot account** (`design.penpot.app` or a self-hosted Penpot instance)
-  with **MCP Server** enabled under **Your account → Integrations → MCP Server**
-  and a generated **MCP key** (`userToken`).
-- **Node.js ≥ 18** in your `PATH` (for running the deterministic `scripts/*.mjs` utilities, or `npx` if you use the `mcp-remote` fallback). The default MCP configuration connects natively over Streamable HTTP.
-- A vision-capable model is recommended so the agent can visually inspect
-  `export_shape` previews.
+- **A Penpot account** (`design.penpot.app` or a self-hosted instance) with
+  **MCP Server** enabled under **Your account → Integrations → MCP Server** and a
+  generated **MCP key** (`userToken`).
+- **Node.js ≥ 18** in your `PATH`. The default MCP configuration connects
+  natively over Streamable HTTP.
+- A vision-capable model is recommended so the agent can inspect `export_shape`
+  previews.
 
 ---
 
@@ -94,27 +125,28 @@ A common question is: *"Why use this power if Penpot already provides an MCP ser
 
 ---
 
-## Configuration & Connecting to a Penpot File
+## Configuration and connecting to a Penpot file
 
 ### 1. Enable MCP in Penpot
-1. In Penpot, go to **Your account → Integrations → MCP Server** and toggle it **on**.
-2. Generate an **MCP key** (`userToken`). Save it securely (it is displayed only once).
+1. Go to **Your account → Integrations → MCP Server** and toggle it **on**.
+2. Generate an **MCP key** (`userToken`). Save it securely; it is displayed once.
 
-### 2. Configure Credentials in Kiro
+### 2. Configure credentials in Kiro
 `mcp.json` defines dual server profiles with environment placeholders:
 - **`penpot-local`**:
-  - `PENPOT_LOCAL_HOST` — `penpot.localhost` (or custom host:port for your local Docker setup).
-  - `PENPOT_LOCAL_KEY` — personal `userToken` from your local instance's **Integrations → MCP Server**.
+  - `PENPOT_LOCAL_HOST` — `penpot.localhost`, or a custom host:port for your local Docker setup.
+  - `PENPOT_LOCAL_KEY` — the `userToken` from your local instance.
 - **`penpot-remote`**:
-  - `PENPOT_REMOTE_DOMAIN` — `design.penpot.app` (or your remote self-hosted domain).
-  - `PENPOT_REMOTE_KEY` — personal `userToken` from **Integrations → MCP Server**.
+  - `PENPOT_REMOTE_DOMAIN` — `design.penpot.app`, or your self-hosted domain.
+  - `PENPOT_REMOTE_KEY` — the `userToken` from **Integrations → MCP Server**.
 
-*(Note: If you only work in one environment—such as Penpot Cloud or Local Docker—you only need to use that profile. It is normal for the unused profile to appear disconnected in the MCP panel).*
+Most people work in one environment at a time, so it is normal for the unused
+profile to show as disconnected in the MCP panel.
 
-> **Alternative (User-Scope MCP Config):** If your client environment does not
-> expand placeholders inside `mcp.json`, add the servers directly to your
-> user-scope Kiro MCP configuration (`.kiro/settings/mcp.json`) using the full
-> URLs generated by Penpot:
+> **Alternative (user-scope MCP config):** If your client does not expand
+> placeholders inside `mcp.json`, add the servers directly to your user-scope
+> Kiro MCP configuration (`.kiro/settings/mcp.json`) with the full URLs Penpot
+> generated:
 > ```json
 > {
 >   "mcpServers": {
@@ -131,158 +163,166 @@ A common question is: *"Why use this power if Penpot already provides an MCP ser
 > ```
 >
 > **Fallback (stdio proxy):** If your client does not support native Streamable
-> HTTP, replace the server entry with the `mcp-remote` proxy. Note that this passes
-> the URL, including the key, as a command-line argument:
-> ```json
-> {
->   "type": "stdio",
->   "command": "npx",
->   "args": ["-y", "mcp-remote@0.15.1", "https://${PENPOT_DOMAIN}/mcp/stream?userToken=${PENPOT_MCP_KEY}"]
-> }
-> ```
+> HTTP, use the `mcp-remote` proxy instead. Pin it to an exact version you have
+> verified. Note that this form passes the URL, including the key, as a
+> command-line argument, which may be visible in the local process table.
 
-### 3. Connect the In-File Plugin
+### 3. Connect the in-file plugin
 1. Open your target design file in Penpot.
 2. In the top menu, select **File → MCP Server → Connect**.
-3. Keep that browser tab active while working with the agent (MCP always targets
-   the **currently focused page** in the **active connected tab**).
+3. Keep that browser tab active while working. MCP always targets the
+   **currently focused page** in the **active connected tab**.
 
 ---
 
-## Example Prompts
+## Example prompts
 
-- **Inspect & Audit:** *"Give me a high-level overview of the current Penpot page and run a full token compliance and WCAG contrast audit."*
+- **Inspect and audit:** *"Give me a high-level overview of the current Penpot page and run a full token compliance and WCAG contrast audit."*
 - **Create UI:** *"Create a mobile login board (375×812) next to the existing boards using our file's primary brand color and an 8px spacing grid."*
-- **Send Local Assets to Penpot:** *"Import `assets/logo.svg` as a vector group and place it in the header of the main board."*
-- **Sync Design Tokens (Bidirectional):** *"Export all active token sets from this Penpot file into `tokens.css` (`:root`) and `theme.css` (`@theme`), or import our repo's `tokens.css` into Penpot."*
-- **Design to Code:** *"Extract the CSS, font faces, and HTML structure for `DashboardCard` and build a matching React + Tailwind component."*
+- **Send local assets:** *"Import `assets/logo.svg` as a vector group and place it in the header of the main board."*
+- **Sync design tokens:** *"Export all active token sets from this Penpot file into `tokens.css` and `theme.css`, or import our repo's `tokens.css` into Penpot."*
+- **Design to code:** *"Extract the CSS, font faces, and HTML structure for `DashboardCard` and build a matching React + Tailwind component."*
 
 ---
 
-## Remote vs. Local MCP Server
+## Remote versus local MCP server
 
-This power connects to Penpot's **remote (hosted) MCP server**, which requires
-zero local daemon setup.
+This power connects to Penpot's **remote (hosted) MCP server**, which requires no
+local daemon.
 
-While the remote MCP server itself does not have direct access to your local
-filesystem (meaning the standalone `import_image` MCP tool is only registered on
-local MCP servers), this power's **`asset-and-token-sync`** skill and `scripts/prepare-asset.mjs` bridge that
-gap using Penpot's official Plugin API inside `execute_code`:
-- **SVGs:** Cleaned and created via `penpot.createShapeFromSvg(svgString)`.
-- **GitHub / HTTPS images (any size):** Imported at full resolution via `await penpot.uploadMediaUrl(name, url)`.
-- **Small local PNG / JPEG / WebP / GIF previews (≤ 15 KB):** Validated, header-parsed, and uploaded via `await penpotUtils.importImage(base64, mimeType, name, x, y, width, height)`. For larger images, host them on public HTTPS or use the local MCP server with `import_image`.
+The remote server has no access to your filesystem, so the standalone
+`import_image` MCP tool is only registered on local servers. The
+**`asset-and-token-sync`** skill and `scripts/prepare-asset.mjs` bridge that gap
+through the Plugin API inside `execute_code`:
 
-If you prefer running the local Penpot MCP daemon (`MCP_VERSION_REQUIRED (the local server version must be pinned by the operator before a live run)`),
-see the [Penpot MCP Help Center](https://help.penpot.app/mcp/) and
+- **SVGs:** validated and created via `penpot.createShapeFromSvg(svgString)`.
+- **Public HTTPS images (any size):** imported at full resolution via
+  `await penpot.uploadMediaUrl(name, url)`.
+- **Small local rasters (≤ 15 KB):** validated, header-parsed, and uploaded via
+  `await penpotUtils.importImage(base64, mimeType, name, x, y, width, height)`.
+
+For larger local images, host them on public HTTPS or use the local MCP server
+with `import_image`.
+
+If you prefer running the local Penpot MCP daemon, pin it to an exact version
+before a live run rather than tracking a floating tag, so a server upgrade cannot
+change behavior mid-session. See the
+[Penpot MCP Help Center](https://help.penpot.app/mcp/) and the
 [penpot/penpot MCP README](https://github.com/penpot/penpot/blob/main/mcp/README.md).
-For a multi-client skill collection maintained by the Penpot team, see also
+For a multi-client skill collection maintained by the Penpot team, see
 [penpot/penpot-ai-kit](https://github.com/penpot/penpot-ai-kit).
 
 ---
 
-## Repository Structure
+## Repository structure
 
 ```text
 penpot-power/
 ├── plugin.json                 # Agent Plugins v1.0.0 manifest
-├── mcp.json                    # Penpot remote MCP server configuration
-├── package.json                # Zero-dependency Node.js scripts & test runner
-├── README.md                   # Documentation
+├── mcp.json                    # Penpot local/remote MCP server profiles
+├── package.json                # Zero-dependency scripts and test runner
+├── README.md                   # This file
 ├── CHANGELOG.md                # Release history
 ├── LICENSE                     # MIT License
 ├── NOTICE                      # Third-party attributions (MIT, MPL-2.0)
+├── .github/workflows/ci.yml    # npm test, validate, smoke on Linux/macOS/Windows
+├── examples/                   # Committed token example, verified by golden tests
+│   ├── README.md
+│   ├── penpot-tokens.json      # DTCG source
+│   ├── tokens.css              # generated :root
+│   ├── theme.css               # generated @theme
+│   ├── tailwind.tokens.cjs     # generated Tailwind v3 config
+│   └── roundtrip.dtcg.json     # tokens.css compiled back to DTCG
 ├── scripts/
-│   ├── tokens-to-css.mjs       # Forward compiler (DTCG / sets -> :root, @theme, Tailwind v3)
-│   ├── css-to-tokens.mjs       # Reverse compiler (CSS / DTCG -> DTCG JSON or Penpot JS)
-│   ├── prepare-asset.mjs       # Cross-platform SVG & raster image header/base64 bridge
-│   ├── runtime-helpers.mjs     # Persistent storage.helpers suite for execute_code
-│   ├── eval-harness.mjs        # Automated eval fixture resetter, verifier & Wilson CI stats
-│   └── test/
-│       ├── tokens-export.sample.json
-│       ├── tokens-to-css.test.mjs
-│       ├── css-to-tokens.test.mjs
-│       ├── prepare-asset.test.mjs
-│       ├── runtime-helpers.test.mjs
-│       └── eval-harness.test.mjs
-├── evals/                      # Power vs. Direct MCP evaluation suite
-│   ├── tasks.json              # 13 verified tasks + controls
+│   ├── tokens-to-css.mjs       # Forward compiler
+│   ├── css-to-tokens.mjs       # Reverse compiler
+│   ├── token-validation.mjs    # Shared token contract and exit codes
+│   ├── prepare-asset.mjs       # SVG and raster bridge
+│   ├── runtime-helpers.mjs     # storage.helpers suite for execute_code
+│   ├── eval-harness.mjs        # Evaluation CLI
+│   ├── build-examples.mjs      # Regenerates examples/
+│   ├── validate-repo.mjs       # Local contract gate
+│   ├── smoke-clis.mjs          # Local CLI exit-code checks
+│   └── test/                   # Unit and contract tests
+├── evals/                      # Power versus direct MCP evaluation suite
+│   ├── README.md               # Protocol, status and known biases
+│   ├── tasks.json              # 13 tasks including two controls
+│   ├── task-catalog.mjs        # Closed verifier contracts
 │   ├── schedule.mjs            # Seeded, reproducible run order
-│   └── README.md               # Evaluation protocol and metrics
+│   ├── arms.mjs                # Registered arms and pooling groups
+│   ├── schema.mjs              # Manifest, row, snapshot and task contracts
+│   ├── results.mjs             # JSONL v2 reader
+│   ├── stats.mjs               # Denominators, Wilson intervals, pairing
+│   └── verifiers/              # Assertions, Penpot contracts, shell checks
 └── skills/
-    ├── connection-setup/
-    │   ├── SKILL.md
-    │   └── references/troubleshooting.md
+    ├── connection-setup/       # SKILL.md + references/
     ├── read-inspect/
-    │   └── SKILL.md
     ├── create-modify/
-    │   ├── SKILL.md
-    │   └── references/design-defaults.md
     ├── asset-and-token-sync/
-    │   └── SKILL.md
     └── design-to-code/
-        └── SKILL.md
 ```
 
 ---
 
-## Future Roadmap & Ecosystem Integrations (Nice-to-Have)
-
-The following five ecosystem integrations are documented as future enhancements to extend `penpot-power` across multi-platform design-system pipelines:
-
-1. **Amazon Style Dictionary v4 Multi-Platform Preset (`style-dictionary.config.mjs`):**
-   - Since `penpot-power` exports native W3C DTCG JSON (`$value`, `$type`, `$extensions`), adding an optional Style Dictionary v4 configuration preset would allow teams to compile Penpot tokens directly into **iOS (Swift / UIKit / SwiftUI)**, **Android (Jetpack Compose / XML)**, **SCSS maps**, and **CSS custom properties** in a single command.
-2. **Tokens Studio for Git Bidirectional Sync Bridge:**
-   - Support reading and writing Tokens Studio's multi-file `$themes.json` and `$metadata.json` repository structure so teams migrating between Figma (Tokens Studio) and Penpot can share the exact same Git-backed token repository without manual conversion.
-3. **Storybook & Codebase Component Manifest Mapper:**
-   - A scanner script that indexes existing UI components in the local codebase (e.g. `src/components/**/*.tsx` or `.storybook/` stories) and maps them against `penpot.library.local.components`. When running `design-to-code`, the agent can automatically import `<Button variant="primary" />` from the repo instead of emitting raw HTML elements.
-4. **Automated Visual Regression Diffing (`export_shape` vs. Playwright/Chromium):**
-   - Pair `export_shape` PNG renders of a Penpot board with a headless browser screenshot of the generated component and compute a pixel/structural diff score during `design-to-code` verification.
-5. **GitHub Actions CI & Schema Validation Pipeline (`.github/workflows/ci.yml`):**
-   - Automated workflow running `npm test`, validating `plugin.json` and `mcp.json` against the Agent Plugins v1.0.0 JSON schemas, and checking documentation links on every pull request.
-
----
-
 ## Evaluation evidence and positioning
-The v2 harness is `local-test`: it validates declarations, fixtures, schedules and result files without credentials or network. `direct-mcp`, `mcp-power`, `ai-kit`, `ai-kit-power`, `local-mcp`, Plugin API compatibility, T09 and causal comparisons are `live-required` and remain `live-pending`/`not-verified` without a real sanitized manifest. Unavailable arms are excluded from pass-rate denominators, not converted into failures or passes. Use official [Penpot MCP](https://help.penpot.app/mcp/), [Penpot AI Kit](https://github.com/penpot/penpot-ai-kit), or [penpot-export](https://github.com/penpot/penpot-export) directly when they fit the task; this power adds local guardrails and workflow contracts rather than replacing them.
 
-New results use JSONL v2 with manifest, provenance, pairing, retry and snapshot metadata. CSV remains a read-only legacy adapter and is marked `incompleteManifest`. `npm run validate` and `npm run smoke` are local-only.
+The harness is `local-test`: it validates declarations, fixtures, schedules and
+result files without credentials or network access. The arms (`direct-mcp` and
+`mcp-power`), Plugin API compatibility, T09 and any causal comparison are
+`live-required` and remain `live-pending`/`not-verified` until a real sanitized
+manifest records them. **No live run has been recorded.** Unavailable arms are
+excluded from pass-rate denominators, never converted into failures or passes.
 
-## Privacy & Security
+Results use JSONL v2 with manifest, provenance, pairing, retry and snapshot
+metadata. `npm run validate` and `npm run smoke` are local-only.
 
-- **No telemetry:** This power collects no analytics or user data.
-- **Credential safety:** Never commit your `PENPOT_MCP_KEY` (`userToken`) to
-  version control or paste it into shared chats. If a key is ever exposed,
-  regenerate it immediately under **Your account → Integrations → MCP Server**
-  in Penpot (which revokes the previous key).
-- **Process visibility note:** The default configuration uses native
+Use the official [Penpot MCP](https://help.penpot.app/mcp/),
+[Penpot AI Kit](https://github.com/penpot/penpot-ai-kit), or
+[penpot-export](https://github.com/penpot/penpot-export) directly when they fit
+the task. This power adds local guardrails and workflow contracts rather than
+replacing them. See [`evals/README.md`](evals/README.md) for the protocol and the
+known biases.
+
+## Privacy and security
+
+- **No telemetry:** this power collects no analytics or user data.
+- **Credential safety:** never commit your MCP key (`userToken`) or paste it into
+  shared chats. If a key is exposed, regenerate it under **Your account →
+  Integrations → MCP Server**, which revokes the previous one.
+- **Process visibility:** the default configuration uses native
   `streamable-http`, so the key is not passed as a command-line argument. The
-  `mcp-remote` fallback passes the URL, including the key, as an argument, which
-  may be visible in the local OS process table on multi-user machines.
-- **Live file edits:** Connected MCP sessions can modify the focused Penpot
-  page. Keep Kiro's tool approval prompts enabled for `execute_code`.
-- See Penpot's [Privacy Policy](https://penpot.app/privacy-policy) for details
-  on how Penpot's hosted service processes data.
+  `mcp-remote` fallback does pass it as an argument, which may be visible in the
+  local process table on multi-user machines.
+- **Live file edits:** connected MCP sessions can modify the focused Penpot page.
+  Keep Kiro's tool approval prompts enabled for `execute_code`.
+- **SSRF:** `penpot.uploadMediaUrl` is fetched by the Penpot backend, which
+  rejects private and loopback targets. URL checks in `prepare-asset.mjs` are
+  syntactic only and do not guarantee SSRF safety.
+- See Penpot's [Privacy Policy](https://penpot.app/privacy-policy) for how the
+  hosted service processes data.
 
 ---
 
 ## Support
 
-- **Issues & Questions:** Open an issue at
-  [github.com/DEmmaRL/penpot-power/issues](https://github.com/DEmmaRL/penpot-power/issues).
-- **Penpot MCP Documentation:** [help.penpot.app/mcp](https://help.penpot.app/mcp/)
+- **Issues and questions:** [github.com/DEmmaRL/penpot-power/issues](https://github.com/DEmmaRL/penpot-power/issues).
+- **Penpot MCP documentation:** [help.penpot.app/mcp](https://help.penpot.app/mcp/)
   and the [Penpot Community](https://community.penpot.app/).
 
 ---
 
-## Credits & License
+## Credits and license
 
 Licensed under the [MIT License](LICENSE).
 
 This power builds upon and adapts material from:
-- **[github/awesome-copilot](https://github.com/github/awesome-copilot)** (`penpot-uiux-design` skill, MIT License) — design-system discovery patterns, default tokens, and review checklists.
-- **[penpot/penpot](https://github.com/penpot/penpot)** (MPL-2.0) — official Penpot MCP server and Plugin API documentation.
+- **[github/awesome-copilot](https://github.com/github/awesome-copilot)**
+  (`penpot-uiux-design` skill, MIT License) — design-system discovery patterns,
+  default tokens, and review checklists.
+- **[penpot/penpot](https://github.com/penpot/penpot)** (MPL-2.0) — the official
+  Penpot MCP server and Plugin API documentation.
 
-Full third-party notices and license texts are included in [NOTICE](NOTICE).
+Full third-party notices and license texts are in [NOTICE](NOTICE).
 "Penpot" is a trademark of Kaleidos Open Source S.L. "Kiro" is a trademark of
-Amazon. This project is an independent community power and is not affiliated
-with or endorsed by Kaleidos or Amazon.
+Amazon. This project is an independent community power and is not affiliated with
+or endorsed by Kaleidos or Amazon.

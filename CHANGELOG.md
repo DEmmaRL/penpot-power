@@ -7,65 +7,118 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Evaluation v2
-- Added a declarative T01–T13 catalog with hash-checked legacy migration, closed semantic verifiers, five reproducible arms, JSONL v2 results, retries, snapshots and cautious Wilson statistics.
-- Added local-only repository validation, smoke coverage and Node 18/20/22 CI. No live Penpot, AI Kit, MCP or T09 result is implied: those claims remain `live-pending`/`not-verified` unless a real manifest is supplied.
+Nothing yet.
+
+## [0.2.0] - 2026-10-31
 
 ### Added
-- Standardized all design tokens on the **W3C Design Tokens Community Group (DTCG)** format
-  (`$value`, `$type`, `$extensions`), making token exports natively compatible with Amazon Style Dictionary and Tokens Studio while also preserving raw `{ sets: [...] }` exports for multi-set backups and evaluation tasks.
-- `scripts/tokens-to-css.mjs`: standalone deterministic token compiler converting W3C DTCG
-  or Penpot `sets` exports into CSS custom properties (`:root`), Tailwind v4 theme blocks (`@theme` with normalized `--color-*`, `--text-*`, `--font-*`, `--radius-*`, `--spacing-*` namespaces),
-  or Tailwind v3 JavaScript configuration modules (`--tailwind`).
-- `scripts/css-to-tokens.mjs`: reverse token compiler converting `:root` / `@theme` CSS or DTCG JSON into W3C DTCG JSON (`--dtcg`) or ready-to-run Penpot `execute_code` JS (`--penpot-js`) to upsert tokens in `penpot.library.local.tokens`.
-- `scripts/prepare-asset.mjs`: cross-platform asset optimizer and base64 bridge that cleans `.svg` markup, parses `.png`/`.jpg`/`.webp`/`.gif` binary header dimensions in pure Node.js, enforces the 15 KB remote MCP ceiling, and emits ready-to-run `execute_code` snippets.
-- `scripts/runtime-helpers.mjs`: persistent `storage.helpers` bundle for `execute_code` (`healthcheck`, `nextBoardPosition`, `contrastRatio`, `auditPage`, `exportTokensDtcg`, `exportTokensRawSets`).
-- `scripts/eval-harness.mjs`: automated evaluation CLI providing 1-click Penpot fixture resets (`setup`), verifier execution (`verify`), and Wilson 95% confidence interval statistical reporting (`stats`).
-- `read-inspect`: upgraded Headless Design Linter to track bound tokens (`shape.tokens`) vs. raw matching values, audit stroke colors and 4px/8px flex spacing, compute WCAG 2.x text contrast ratios, and flag < 24×24 px interactive touch targets.
-- `create-modify`: added patterns for CSS Grid layout (`board.addGridLayout()`), local component creation/instantiation (`createComponent` / `instance`), and prototyping interactions (`addInteraction`).
-- `connection-setup`: operational Diagnostic Healthcheck Probe and structured recovery protocols
-  for suspended browser tabs, dropped plugin instances, and invalid keys, plus focused page guardrails.
-- `package.json`: zero-dependency Node.js manifest running 38 unit tests via `npm test`.
-- `README.md`: documented the 5 Future Ecosystem Integrations (Style Dictionary v4 presets, Tokens Studio Git sync bridge, Storybook/Codebase component manifest mapper, Automated Visual Regression diffing, and GitHub Actions CI + schema validation).
+- `examples/`: a committed W3C DTCG token export with its three compiled outputs
+  (`:root` CSS, Tailwind v4 `@theme`, Tailwind v3 config) and a reverse-compiled
+  round trip. `scripts/test/examples-golden.test.mjs` regenerates all four and
+  compares bytes, giving the determinism claim an actual regression test.
+  `npm run examples:build` regenerates them.
+- Four on-demand skill references carrying the Plugin API knowledge:
+  `create-modify/references/plugin-api-rules.md`,
+  `read-inspect/references/inspection-recipes.md`,
+  `asset-and-token-sync/references/asset-recipes.md`, and
+  `design-to-code/references/extraction-recipes.md`.
+- `scripts/validate-repo.mjs` gained three checks: `plugin.json` and
+  `package.json` versions must agree, relative markdown links in the skill docs
+  must resolve, and no line of source in `scripts/` or `evals/` may exceed 160
+  characters (embedded generated-source strings are exempt).
+- CI now runs on macOS and Windows alongside the Linux Node 18/20/22 matrix, so
+  the cross-platform claim for the asset bridge is exercised rather than asserted.
 
 ### Changed
-- `mcp.json` connects natively over `streamable-http` instead of the `mcp-remote`
-  stdio proxy, so the MCP key is no longer passed as a command-line argument.
-  The `mcp-remote` form is documented as a fallback in `README.md`.
+- Standardized all design tokens on the **W3C Design Tokens Community Group
+  (DTCG)** format (`$value`, `$type`, `$extensions`), making token exports
+  natively compatible with Amazon Style Dictionary and Tokens Studio while
+  preserving raw `{ sets: [...] }` exports for multi-set backups and evaluation
+  task T10.
+- `mcp.json` connects natively over `streamable-http` instead of the
+  `mcp-remote` stdio proxy, so the MCP key is no longer passed as a command-line
+  argument. The proxy form remains documented as a fallback.
+- Skills keep short bodies and delegate detail to `references/`, so activating a
+  skill stays cheap while the rules remain reachable.
+- Evaluation arms narrowed from five to two. `direct-mcp` and `mcp-power` differ
+  only in whether the power is installed, which is the only claim this repository
+  makes. Default repetitions dropped from 5 to 3, so a full run is 78 sessions
+  rather than 325. `assertArmSeparation` now enforces the general rule that an
+  arm may not pool outside its registered group.
+- Every module in `scripts/` and `evals/` was reformatted for reviewability.
+  `aggregateStats`, which computes the denominators behind every statistic, was
+  previously a single line over 400 characters.
+- `npm test` is now bare `node --test`, using Node's own discovery instead of
+  shell glob expansion, which `cmd.exe` does not perform.
+- `examples/` and both manifests moved to 0.2.0; the previous 0.1.0 no longer
+  described the repository's contents.
+
+### Removed
+- The duplicate statistics implementation in `scripts/eval-harness.mjs`
+  (`wilsonInterval`, `analyzeEvalCsv`, `formatEvalReportMarkdown`, and a second
+  copy of the same z constant). The harness is now a CLI shell over
+  `evals/stats.mjs` and `evals/results.mjs`.
+- The legacy CSV result adapter (`evals/csv.mjs`, `readCsv`, `legacyRow`). It
+  constructed rows without calling `validateResultRow`, so an unchecked log could
+  become an apparent pass rate. JSONL v2 is the only result format.
+- The legacy A/B schedule in `evals/schedule.mjs`, whose `"A"` and `"B"` arms were
+  not valid registered arms.
+- The speculative "Future Roadmap" section from `README.md`. One of its five
+  items (GitHub Actions CI) had already shipped.
 
 ### Fixed
-- `scripts/tokens-to-css.mjs`: fixed support for singular W3C DTCG types (`fontFamily`, `fontWeight`, `fontSize`), preserved `dimension` subtypes (`borderRadius`, `fontSizes`, `spacing`) via `$extensions["app.penpot"].type` and path inference, resolved `{alias}` chains in `tokensToTailwind`, and supported both tuple (`[type, tokens]`) and object (`{ type, tokens }`) forms of `tokensByType`.
-- `asset-and-token-sync`: removed base64 chunking dead-end; explicitly documented the two
-  real paths for large images (> 15 KB): public HTTPS URL (`uploadMediaUrl`) or local MCP (`import_image`).
-- `asset-and-token-sync`: token export uses `resolvedValueString` and groups by
-  `tokensByType`, matching the Plugin API (`resolvedValue` and `Token.type` do not exist).
-- `asset-and-token-sync`: temporary files go in `$TMPDIR` instead of `/tmp`; the
-  placeholder GitHub example no longer points at a third-party repository; the
-  size thresholds are consistent; private-repo failures have a fallback.
-- `design-to-code`: icons use `generateMarkup` SVG output rather than an export round trip.
-- Removed stale references to session selection, which does not exist in remote mode.
+- `scripts/token-validation.mjs`: within-set duplicate token names and
+  leaf/branch collisions were never detected. `validateSets` read `bySet.get(...)`
+  but never wrote to the map, so the name set was empty on every token. A `sets`
+  export containing both now exits 5 instead of reporting `valid`; duplicates
+  across different sets remain allowed as overrides.
+- `scripts/css-to-tokens.mjs`: a missing or unreadable input printed a raw Node
+  stack trace and exited 1. It now exits 3, matching the documented input code
+  and `tokens-to-css.mjs`.
+- Three Windows-unsafe path derivations in `evals/task-catalog.mjs`,
+  `evals/schedule.mjs` and `scripts/test/docs-validation.test.mjs` that used
+  `new URL(..., import.meta.url).pathname` or interpolated `argv[1]` into a
+  `file://` URL, both of which yield `/C:/...` on Windows.
+- The generated Tailwind v3 config nested `extend` at six spaces and left its
+  closing braces misaligned.
+- Removed the floating `@penpot/mcp` version tag from the local-server
+  instructions in `connection-setup/references/troubleshooting.md`, and replaced
+  the `MCP_VERSION_REQUIRED` placeholders that were rendering as broken prose in
+  `README.md` and `evals/README.md` with plain instructions to pin an exact
+  version.
+- `.agents/` is now ignored rather than half-tracked.
+
+### Evaluation
+- Declarative T01–T13 catalog with hash-checked legacy migration, closed semantic
+  verifiers, JSONL v2 results, retries, snapshots and cautious Wilson statistics.
+- No live Penpot, MCP, or T09 result is implied. Those claims remain
+  `live-pending`/`not-verified` unless a real manifest is supplied, and
+  `evals/README.md` states plainly that no live run has been recorded.
 
 ## [0.1.0] - 2026-10-20
 
 ### Added
 - Agent Plugins v1.0.0 compliant `plugin.json` and `mcp.json` targeting Penpot's
-  official remote/hosted MCP server via `mcp-remote@0.15.1`.
+  official remote/hosted MCP server.
 - `connection-setup` skill and `references/troubleshooting.md` covering Penpot
   MCP key generation, browser plugin connection, and tab-suspension handling.
-- `read-inspect` skill for page hierarchy discovery (`penpotUtils.shapeStructure`),
-  component/color/typography inspection, design token discovery
-  (`penpotUtils.tokenOverview`), and visual checks via `export_shape` (`"selection"`,
-  `"page"`, or shape ID).
+- `read-inspect` skill for page hierarchy discovery
+  (`penpotUtils.shapeStructure`), component/color/typography inspection, design
+  token discovery (`penpotUtils.tokenOverview`), and visual checks via
+  `export_shape`.
 - `create-modify` skill and `references/design-defaults.md` with verified Penpot
-  Plugin API rules (`board.addFlexLayout` vs `penpotUtils.addFlexLayout`,
+  Plugin API rules (`board.addFlexLayout` versus `penpotUtils.addFlexLayout`,
   immutable `fills`/`strokes`/`shadows` arrays, `shapesColors` / `replaceColor`,
   and async `growType` / `applyToken` behavior).
 - `asset-and-token-sync` skill enabling local-to-remote SVG import
-  (`penpot.createShapeFromSvg`), GitHub/HTTPS image import
-  (`penpot.uploadMediaUrl`), local raster image upload (`penpotUtils.importImage`
-  / `penpot.uploadMediaData`), and bidirectional design token sync
+  (`penpot.createShapeFromSvg`), public HTTPS image import
+  (`penpot.uploadMediaUrl`), local raster upload (`penpotUtils.importImage` /
+  `penpot.uploadMediaData`), and bidirectional design token sync
   (`penpot.library.local.tokens`).
 - `design-to-code` skill for extracting CSS (`penpot.generateStyle`), webfonts
   (`penpot.generateFontFaces`), and HTML/SVG markup (`penpot.generateMarkup`).
+- `scripts/tokens-to-css.mjs`, `scripts/css-to-tokens.mjs`,
+  `scripts/prepare-asset.mjs`, `scripts/runtime-helpers.mjs` and
+  `scripts/eval-harness.mjs`.
 - Third-party license attributions in `NOTICE` (`github/awesome-copilot` MIT and
   `penpot/penpot` MPL-2.0).
