@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "penpot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Design, inspect, sync local assets/tokens, and generate code from Penpot files using the official Penpot MCP server. Covers remote-compatible image/SVG upload, design-system discovery, UI/UX creation, and design-to-code workflows.",
   "author": {
     "name": "Lon Rivera"

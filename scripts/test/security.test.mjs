@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanSvgMarkup, prepareAsset } from "../prepare-asset.mjs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
 test("strict SVG rejects namespaces with dangerous entities, CSS, references, handlers, and foreignObject", () => {
   const payloads = [
@@ -33,7 +36,7 @@ test("private IPv4 and IPv6 SVG image hosts are rejected without network access"
 });
 
 test("valid local SVG remains editable and does not create remote upload code", () => {
-  const result = prepareAsset(join(process.cwd(), "evals/fixtures/icon.svg"), { name: "icon" });
+  const result = prepareAsset(join(root, "evals/fixtures/icon.svg"), { name: "icon" });
   assert.equal(result.hasExternalImages, false);
   assert.match(result.code, /createShapeFromSvg/);
   assert.doesNotMatch(result.code, /uploadMediaUrl/);

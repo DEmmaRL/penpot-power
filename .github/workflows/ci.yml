@@ -1,19 +1,31 @@
 name: verify
+
 on:
   push:
   pull_request:
+
 jobs:
   test:
+    name: ${{ matrix.os }} / node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         node: [18, 20, 22]
-    runs-on: ubuntu-latest
+        include:
+          # The asset bridge claims to remove macOS-only shell assumptions and
+          # the CLIs derive paths from import.meta.url, so both claims are
+          # exercised on a non-Linux runner rather than asserted in the README.
+          - os: macos-latest
+            node: 22
+          - os: windows-latest
+            node: 22
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-          cache: npm
       - run: npm test
       - run: npm run validate
       - run: npm run smoke
