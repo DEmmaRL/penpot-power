@@ -10,6 +10,9 @@ Use this skill to build an accurate model before changing a file. Tools must be 
 ## Runtime helper source
 Use `node scripts/runtime-helpers.mjs --call=healthcheck` before inspection and install the generated bootstrap through `execute_code`. Reuse `storage.helpers.healthcheck()`, `storage.helpers.auditPage()`, `storage.helpers.exportTokensDtcg()`, `storage.helpers.exportTokensRawSets()` and `storage.helpers.nextBoardPosition()`; do not copy their implementations into a skill.
 
+## Recipes
+[references/inspection-recipes.md](references/inspection-recipes.md) holds the read-only `execute_code` patterns: the `no_page` precondition guard, depth-capped `shapeStructure`, scoped `findShapes`, design-system discovery, and `export_shape` modes.
+
 ## Inspection workflow
 1. Check the focused page and report `no_page` rather than dereferencing a missing root.
 2. Use `penpotUtils.shapeStructure(page.root, depth)` for hierarchy and `findShapes` for scoped queries.

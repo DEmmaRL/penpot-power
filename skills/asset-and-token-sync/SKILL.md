@@ -10,6 +10,9 @@ Use `node scripts/prepare-asset.mjs` for local assets and the token CLIs for rep
 ## Runtime helper source
 For live token reads, generate and install `node scripts/runtime-helpers.mjs` once, then call `storage.helpers.exportTokensDtcg()` or `storage.helpers.exportTokensRawSets()`. Do not paste duplicate traversal/export implementations into a skill.
 
+## Recipes
+[references/asset-recipes.md](references/asset-recipes.md) holds the method decision tree, the anti-patterns (no base64 chunking, no `uploadMediaUrl` for SVGs or private hosts, no `fetch()` in the sandbox), the `penpotUtils.importImage` signature, the remote-image opt-in flags, and the bidirectional token commands with their exit codes.
+
 ## Asset policy
 - Local SVG uses strict native tokenization and `penpot.createShapeFromSvg`; dangerous elements, entities, event handlers, CSS `url()`, `data:`, `javascript:`, local references and remote references are rejected by default.
 - Small local raster files use the generated `penpotUtils.importImage` payload and remain below the 15 KiB inline ceiling. Never chunk base64.

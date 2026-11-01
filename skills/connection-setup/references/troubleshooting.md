@@ -77,10 +77,12 @@ return {
   paths is unavailable and `export_shape` cannot write to local paths. URL form:
   `https://<domain>/mcp/stream?userToken=YOUR_MCP_KEY` (SaaS domain:
   `design.penpot.app`).
-- **Local** (`npx -y @penpot/mcp@latest`): advanced users needing local-resource
-  access. Serves the plugin at `http://localhost:4400/manifest.json` and the MCP
-  endpoint at `http://localhost:4401/mcp`. A future variant of this power could
-  add a local mode.
+- **Local**: advanced users needing local-resource access. Run the official
+  `@penpot/mcp` package pinned to an exact version that you have verified, not a
+  floating tag, so a server upgrade cannot silently change behavior mid-evaluation.
+  It serves the plugin at `http://localhost:4400/manifest.json` and the MCP
+  endpoint at `http://localhost:4401/mcp`. The `penpot-local` profile in `mcp.json`
+  targets a local instance over Streamable HTTP.
 
 ## Sources
 

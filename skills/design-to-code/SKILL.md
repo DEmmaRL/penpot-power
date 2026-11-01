@@ -10,6 +10,9 @@ Identify the exact board or component, verify the focused page, and inspect befo
 ## Runtime helper source
 Install the single source with `node scripts/runtime-helpers.mjs`. Use `storage.helpers.auditPage()` for local token/accessibility findings and `storage.helpers.exportTokensDtcg()` or `storage.helpers.exportTokensRawSets()` for token export. This skill contains no duplicate audit/export implementation.
 
+## Recipes
+[references/extraction-recipes.md](references/extraction-recipes.md) holds the extraction patterns: the array signature shared by `generateStyle`/`generateMarkup`/`generateFontFaces`, SVG markup for icons instead of an export round trip, the token compiler commands, and the fidelity checks.
+
 ## Workflow
 1. Read structure, dimensions, fills, typography, layout, tokens and component relationships.
 2. Export CSS/markup/fonts from Penpot for the requested selection. For icons prefer SVG markup; for raster fills use an explicit local artifact.
