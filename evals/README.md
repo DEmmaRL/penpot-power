@@ -20,8 +20,11 @@ needs a fresh chat, a fixture reset, and a connected Penpot tab.
 live evidence, including a 36-session pilot subset if a full run is too much to
 start with.
 
-No live run has been recorded. Every arm is `live-pending`, every Penpot
-verifier is `live-required`, and `evals/out/` contains no real results. The
+No A/B evaluation run has been recorded. Every arm is `live-pending`, every
+Penpot verifier is `live-required`, and `evals/out/` contains no real results. One
+set of Plugin API spot checks against Penpot 2.18.3 was run on 2026-12-06 and is
+written up in [`LIVE-CHECKS.md`](LIVE-CHECKS.md); it covers API behavior only and
+says nothing about the power's effect. The
 harness, catalog, schedule, schema and statistics are `local-test`: they are
 exercised by `npm test` without credentials or network access.
 

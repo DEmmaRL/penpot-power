@@ -11,7 +11,7 @@ Inspect first with `read-inspect`, confirm the focused page, and use the existin
 Generate the bootstrap with `node scripts/runtime-helpers.mjs` and reuse `storage.helpers.nextBoardPosition()` for placement. This skill contains interpretation and guardrails only; it does not duplicate helper implementations.
 
 ## Plugin API rules
-Read [references/plugin-api-rules.md](references/plugin-api-rules.md) before writing mutation code. It covers the behavior that causes most failed writes: read-only `width`/`height` and `parentX`/`parentY`, `fills`/`strokes`/`shadows` arrays that cannot be mutated in place, `growType` resetting on `resize()` and its ~100ms settling delay, which flex method preserves child order, and 1-based CSS Grid cell placement. It also carries the building-block table and the component, grid and interaction patterns.
+Read [references/plugin-api-rules.md](references/plugin-api-rules.md) before writing mutation code. It covers the behavior that causes most failed writes: read-only `width`/`height` and `parentX`/`parentY`, `fills`/`strokes`/`shadows` that should always be assigned as whole arrays, `growType` resetting on `resize()` and its non-immediate settling, which flex method preserves child order, and 1-based CSS Grid cell placement. It also carries the building-block table and the component, grid and interaction patterns.
 
 ## Guardrails
 - Verify `penpot.currentPage` and the intended page before every mutation.

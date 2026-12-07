@@ -132,10 +132,13 @@ Use the DTCG form for Style Dictionary and Tokens Studio compatibility. Use the 
 `sets` form for multi-set backups and for evaluation task T10, which requires a
 top-level `sets` array.
 
-Penpot's API exposes `resolvedValueString` and groups tokens under `tokensByType`.
-`resolvedValue` and `Token.type` do not exist, and `tokensByType` appears in both
-tuple (`[type, tokens]`) and object (`{ type, tokens }`) form; the helpers handle
-both.
+Tokens are grouped under `tokensByType`. A live check on Penpot 2.18.3 observed it as
+an array of `[type, tokens]` tuples, and observed each token carrying `type`, `value`
+(the raw value, for example `{color.primary}`), `resolvedValue`, and
+`resolvedValueString`. The object form (`{ type, tokens }`) was not observed, but the
+helpers accept both forms and prefer `value`, then `resolvedValueString`, then
+`resolvedValue`. Earlier notes claiming `resolvedValue` and `Token.type` do not exist
+were wrong for this version.
 
 Then compile to code:
 

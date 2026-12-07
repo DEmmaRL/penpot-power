@@ -7,17 +7,28 @@ of them.
 ## Rules that cause the most failures
 
 - `width` and `height` are **read-only**. Use `shape.resize(w, h)`. Assigning to
-  `shape.width` does not resize the shape.
+  `shape.width` throws a `TypeError` ("which has only a getter") and leaves the size
+  unchanged. *Observed on Penpot 2.18.3.*
 - `parentX` / `parentY` and `boardX` / `boardY` are **read-only**. Use
   `penpotUtils.setParentXY(shape, x, y)`.
-- `fills`, `strokes` and `shadows` are **read-only in place**. You cannot mutate an
-  element inside `shape.fills[0]`. Assign a whole new array:
-  `shape.fills = [{ fillColor: "#FF5533", fillOpacity: 1 }]`. Use uppercase hex.
-- `createText()` with no argument fails. Always pass a non-empty string.
+- `fills`, `strokes` and `shadows` are documented as read-only in place. Always
+  assign a whole new array, which is the documented form and always works:
+  `shape.fills = [{ fillColor: "#FF5533", fillOpacity: 1 }]`.
+  **Caveat from a live check on 2.18.3:** writing `shape.fills[0].fillColor = ...`
+  did *not* throw, and the new value persisted (it read back after a re-fetch and
+  appeared in `generateStyle` output). So the "cannot mutate in place" rule is a
+  documented contract, not enforced behavior in that version. Do not depend on
+  either behavior; assign whole arrays. The API also returns colors lowercased
+  (`#00aa55`) regardless of the case you wrote.
+- `createText("")` returns `null` rather than throwing, so the failure shows up
+  later as a `TypeError` on the null. Always pass a non-empty string.
 - `text.resize()` resets `growType` to `"fixed"`. Set `text.growType = "auto-width"`
-  or `"auto-height"` **after** resizing when you want auto-sizing.
-- `growType` bounds updates and `shape.applyToken(...)` take roughly 100 ms to
-  settle. Do not read back the resulting geometry in the same synchronous block.
+  or `"auto-height"` **after** resizing when you want auto-sizing. *Observed.*
+- `growType` bounds updates and `shape.applyToken(...)` are not immediate. In one
+  run an auto-width text shrank from 300 to its 60 px content width within 100 ms;
+  in another it was still unchanged at 150 ms. Poll for the expected value rather
+  than trusting a fixed delay, and do not read geometry in the same synchronous
+  block.
 - `createShapeFromSvg` is synchronous. The `createShapeFromSvgWithImages` variant
   returns a Promise and must be awaited.
 

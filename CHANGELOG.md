@@ -7,7 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+- `evals/LIVE-CHECKS.md`: the first checks against a real Penpot file (2.18.3). All
+  ten Plugin API operations the verifiers need exist with the expected shape, so the
+  `penpotUtils.importImage` concern is settled. No A/B evaluation has been run.
+
+### Fixed
+- `plugin-api-rules.md`: assigning to `width` throws a `TypeError` rather than
+  failing silently.
+- `plugin-api-rules.md`: the claim that `fills[0]` cannot be mutated in place was
+  contradicted live. The write persisted. The rule now says to assign whole arrays
+  as the documented form, and records the observation.
+- `asset-recipes.md`: removed the claim that `resolvedValue` and `Token.type` do not
+  exist. Both do. This also corrects the 0.1.0 entry below, which made the same claim.
+- `extraction-recipes.md`: `generateStyle` now uses Penpot's documented
+  `withChildren` option. The previous `includeChildren` had no observable effect.
+- The "about 100 ms" settling delay is now described as unreliable: one run settled
+  within 100 ms and another had not by 150 ms.
 
 ## [0.2.0] - 2026-10-31
 

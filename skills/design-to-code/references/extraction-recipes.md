@@ -12,11 +12,16 @@ if (!penpot.currentPage) return { status: "no_page" };
 const target = penpotUtils.findShapes(s => s.name === "TargetBoard", penpot.currentPage.root)[0];
 if (!target) return { status: "not_found", error: "No shape named 'TargetBoard' on the focused page." };
 
-const css = penpot.generateStyle([target], { type: "css", includeChildren: true });
+const css = penpot.generateStyle([target], { type: "css", withChildren: true });
 const fontFaces = await penpot.generateFontFaces([target]);
 const html = penpot.generateMarkup([target], { type: "html" });
 return { css, fontFaces, html };
 ```
+
+`withChildren` is the option name Penpot's own overview documents. A live check on
+2.18.3 produced identical output for `withChildren`, `includeChildren`, and no option
+at all, with the child shape included in every case, so the option had no observable
+effect there. Keep the documented name and verify child coverage in the result.
 
 Treat this output as the source of truth for colors, spacing, radii, typography,
 webfonts and DOM structure. Never `console.log` the returned `css` or `html`;

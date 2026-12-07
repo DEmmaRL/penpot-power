@@ -84,10 +84,11 @@ A common question is: *"Why use this power if Penpot already provides an MCP ser
    probe and gives step-by-step recovery instructions instead of leaving the
    agent stuck on an opaque socket error.
 5. **Hardened API guardrails.** Encodes non-obvious Penpot Plugin API rules that
-   the MCP tool descriptions do not state: read-only `width`/`height`, `fills`
-   arrays that cannot be mutated in place, `growType` resetting on `resize()` and
-   its settling delay, which flex call preserves child ordering, and 1-based CSS
-   Grid cell placement. These live in
+   the MCP tool descriptions do not state: read-only `width`/`height` (assigning
+   throws), `growType` resetting on `resize()`, which flex call preserves child
+   ordering (checked live: `board.addFlexLayout()` on a populated board reversed
+   three children, `penpotUtils.addFlexLayout` kept them in order), and 1-based
+   CSS Grid cell placement. These live in
    [`plugin-api-rules.md`](skills/create-modify/references/plugin-api-rules.md).
 
 ## Requirements
@@ -270,7 +271,10 @@ The harness is `local-test`: it validates declarations, fixtures, schedules and
 result files without credentials or network access. The arms (`direct-mcp` and
 `mcp-power`), Plugin API compatibility, T09 and any causal comparison are
 `live-required` and remain `live-pending`/`not-verified` until a real sanitized
-manifest records them. **No live run has been recorded.** Unavailable arms are
+manifest records them. **No A/B evaluation run has been recorded.** A one-time set
+of Plugin API spot checks on Penpot 2.18.3 is in
+[`evals/LIVE-CHECKS.md`](evals/LIVE-CHECKS.md); it confirms the API surface the
+skills depend on and corrects three claims that turned out to be wrong. Unavailable arms are
 excluded from pass-rate denominators, never converted into failures or passes.
 
 Results use JSONL v2 with manifest, provenance, pairing, retry and snapshot
