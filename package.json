@@ -1,6 +1,6 @@
 {
   "name": "penpot-power",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Kiro Power for Penpot: remote MCP skills, deterministic W3C DTCG token compilers, cross-platform asset bridge, runtime canvas helpers, and evaluation harness.",
   "type": "module",
   "private": true,

@@ -7,7 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.2.1] - 2026-12-06
+
+### Changed
+- **`mcp.json` is now empty.** Kiro reported "the MCP server configuration is not valid,
+  so this server was skipped" for both `penpot-local` and `penpot-remote`. The Agent
+  Plugins specification (section 7.2) forbids placeholder expansion in a server `url`,
+  forbids credentials inside a package, and allows plain HTTP only for `localhost` or a
+  loopback IP. The old entries broke all three: `${PENPOT_REMOTE_KEY}` stayed literal in
+  the URL, the key belonged in the URL, and `penpot.localhost` is not loopback. They had
+  never loaded. Users add the Penpot server to their user-level `~/.kiro/settings/mcp.json`
+  instead; the README, `connection-setup` and the runbook now say so.
+- The `penpot-local` / `penpot-remote` tool prefixes and the `PENPOT_*` environment
+  variables no longer exist in the docs. The tool prefix is the name the user gives the
+  server in their own config.
+
 ### Added
+- `scripts/mcp-config.mjs`, run by `npm run validate`, enforces those specification rules
+  on `mcp.json`: no placeholders in `url`, `headers` or `command`, no credentials in a URL
+  or header, HTTPS unless loopback, closed field sets, and a matching `$schema` version.
+  It reproduces the exact failure Kiro reported against the previous file.
 - `evals/LIVE-CHECKS.md`: the first checks against a real Penpot file (2.18.3). All
   ten Plugin API operations the verifiers need exist with the expected shape, so the
   `penpotUtils.importImage` concern is settled. No A/B evaluation has been run.

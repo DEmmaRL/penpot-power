@@ -12,8 +12,8 @@ this file read-only.
 | `execute_code` | Run JavaScript in the plugin context; the main workhorse |
 | `export_shape` | Export a shape as PNG/SVG, returned inline as base64 |
 
-Tool names are namespaced per server profile (`penpot-local:execute_code` versus
-`penpot-remote:execute_code`). Call the profile matching the target environment.
+Tool names are prefixed with the server's name in the user's Kiro config (for example
+`penpot:execute_code`). Call the tool whose prefix matches the target instance.
 
 ## Precondition guard
 

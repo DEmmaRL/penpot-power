@@ -11,7 +11,8 @@ A useful first run is smaller: see "Minimum viable run" below.
 
 - A Penpot file you are willing to let an agent mutate. Not a real project file.
 - **MCP Server** enabled under **Your account → Integrations → MCP Server**, and
-  an MCP key in your environment as `PENPOT_REMOTE_KEY` (or `PENPOT_LOCAL_KEY`).
+  the Penpot server added to your user-level Kiro MCP config (`~/.kiro/settings/mcp.json`),
+  with your MCP key in its URL. See the README, "Add the Penpot MCP server to Kiro".
 - Browser memory saver disabled for the Penpot domain, so the tab is not
   suspended mid-run. `connection-setup` explains how.
 

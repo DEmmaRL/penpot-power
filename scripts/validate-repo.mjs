@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateTokens } from "./token-validation.mjs";
+import { validateMcpConfig } from "./mcp-config.mjs";
 import { validateTaskCatalog, readTaskCatalog } from "../evals/task-catalog.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -95,6 +96,23 @@ if (pluginJson.version !== packageJson.version) {
   errors.push(
     `plugin.json.version (${pluginJson.version}) must match package.json.version (${packageJson.version})`
   );
+}
+
+// Kiro skips every MCP server whose entry breaks the Agent Plugins rules, so a bad
+// mcp.json removes the connection without failing anything else.
+try {
+  const mcp = validateMcpConfig(JSON.parse(readFileSync(join(root, "mcp.json"), "utf8")));
+  for (const message of mcp.errors) errors.push(`mcp.json: ${message}`);
+} catch (error) {
+  errors.push(`mcp.json: ${error.message}`);
+}
+// mcp.json must target the same Agent Plugins version as the manifest.
+const mcpSchema = JSON.parse(readFileSync(join(root, "mcp.json"), "utf8")).$schema;
+if (pluginJson.$schema && mcpSchema) {
+  const version = value => String(value).match(/schemas\/([^/]+)\//)?.[1];
+  if (version(pluginJson.$schema) !== version(mcpSchema)) {
+    errors.push(`mcp.json: $schema version (${version(mcpSchema)}) must match plugin.json (${version(pluginJson.$schema)})`);
+  }
 }
 
 try {

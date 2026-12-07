@@ -132,41 +132,44 @@ A common question is: *"Why use this power if Penpot already provides an MCP ser
 1. Go to **Your account → Integrations → MCP Server** and toggle it **on**.
 2. Generate an **MCP key** (`userToken`). Save it securely; it is displayed once.
 
-### 2. Configure credentials in Kiro
-`mcp.json` defines dual server profiles with environment placeholders:
-- **`penpot-local`**:
-  - `PENPOT_LOCAL_HOST` — `penpot.localhost`, or a custom host:port for your local Docker setup.
-  - `PENPOT_LOCAL_KEY` — the `userToken` from your local instance.
-- **`penpot-remote`**:
-  - `PENPOT_REMOTE_DOMAIN` — `design.penpot.app`, or your self-hosted domain.
-  - `PENPOT_REMOTE_KEY` — the `userToken` from **Integrations → MCP Server**.
+### 2. Add the Penpot MCP server to Kiro
+This power ships **no MCP server of its own**: its `mcp.json` is deliberately empty.
+The Agent Plugins specification forbids placeholders in a server `url` and forbids
+credentials inside a package, and Penpot's endpoint needs your key in the URL
+(`?userToken=...`). A package that tried gets both servers skipped, which is what Kiro
+reported as "the MCP server configuration is not valid" for the earlier versions.
 
-Most people work in one environment at a time, so it is normal for the unused
-profile to show as disconnected in the MCP panel.
+Add the server to your **user-level** Kiro configuration instead. It stays on your
+machine, outside version control:
 
-> **Alternative (user-scope MCP config):** If your client does not expand
-> placeholders inside `mcp.json`, add the servers directly to your user-scope
-> Kiro MCP configuration (`.kiro/settings/mcp.json`) with the full URLs Penpot
-> generated:
-> ```json
-> {
->   "mcpServers": {
->     "penpot-local": {
->       "type": "streamable-http",
->       "url": "http://penpot.localhost/mcp/stream?userToken=YOUR_LOCAL_KEY"
->     },
->     "penpot-remote": {
->       "type": "streamable-http",
->       "url": "https://design.penpot.app/mcp/stream?userToken=YOUR_REMOTE_KEY"
->     }
->   }
-> }
-> ```
->
-> **Fallback (stdio proxy):** If your client does not support native Streamable
-> HTTP, use the `mcp-remote` proxy instead. Pin it to an exact version you have
-> verified. Note that this form passes the URL, including the key, as a
-> command-line argument, which may be visible in the local process table.
+1. Open the Command Palette (**Cmd+Shift+P**) and run **Kiro: Open user MCP config
+   (JSON)**. That is `~/.kiro/settings/mcp.json`.
+2. Add the server, using the URL exactly as Penpot shows it under **Integrations →
+   MCP Server**:
+   ```json
+   {
+     "mcpServers": {
+       "penpot": {
+         "url": "https://design.penpot.app/mcp/stream?userToken=YOUR_KEY"
+       }
+     }
+   }
+   ```
+3. Save. Kiro reconnects when the file is saved.
+
+Notes:
+- **Local Docker or self-hosted:** use that instance's URL, for example
+  `http://penpot.localhost/mcp/stream?userToken=YOUR_KEY`.
+- **The server name is the tool prefix.** Named `penpot`, the tools appear as
+  `penpot:execute_code`. If you use two instances, give them two names.
+- **Put the key literally in this file.** Kiro documents `${VAR}` expansion for `env`
+  and `headers`, not for `url`, so do not rely on a placeholder inside the URL.
+- **Never commit that file.** If the key leaks, regenerate it in Penpot, which revokes
+  the old one.
+- **Fallback (stdio proxy):** if your client does not support native Streamable HTTP,
+  use the `mcp-remote` proxy, pinned to an exact version you have verified. That form
+  passes the URL, key included, as a command-line argument, which can be visible in the
+  local process table.
 
 ### 3. Connect the in-file plugin
 1. Open your target design file in Penpot.
@@ -220,7 +223,7 @@ For a multi-client skill collection maintained by the Penpot team, see
 ```text
 penpot-power/
 ├── plugin.json                 # Agent Plugins v1.0.0 manifest
-├── mcp.json                    # Penpot local/remote MCP server profiles
+├── mcp.json                    # Intentionally empty; see "Add the Penpot MCP server to Kiro"
 ├── package.json                # Zero-dependency scripts and test runner
 ├── README.md                   # This file
 ├── CHANGELOG.md                # Release history
@@ -242,6 +245,7 @@ penpot-power/
 │   ├── runtime-helpers.mjs     # storage.helpers suite for execute_code
 │   ├── eval-harness.mjs        # Evaluation CLI
 │   ├── build-examples.mjs      # Regenerates examples/
+│   ├── mcp-config.mjs          # Agent Plugins rules for mcp.json (no placeholders or secrets)
 │   ├── validate-repo.mjs       # Local contract gate
 │   ├── smoke-clis.mjs          # Local CLI exit-code checks
 │   └── test/                   # Unit and contract tests

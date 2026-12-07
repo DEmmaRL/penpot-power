@@ -2,7 +2,7 @@
 name: connection-setup
 description: >
   Connect the agent to a Penpot design file through the official Penpot MCP server
-  (Local Docker via penpot-local or Remote SaaS via penpot-remote). Use this skill
+  (Local Docker or Remote SaaS, configured in the user's Kiro MCP settings). Use this skill
   FIRST, before any read, create, or design-to-code task, whenever Penpot tools are
   not yet reachable. Handles switching between local and remote, MCP keys, connecting
   the in-file plugin, and diagnostic recovery (sleeping tabs, focused page guard).
@@ -10,15 +10,12 @@ description: >
 
 # Connect to Penpot (Local Docker & Remote SaaS MCP)
 
-This power supports both **Local Docker instances** (`penpot-local`) and **Remote SaaS / Hosted instances** (`penpot-remote`). The agent reaches Penpot through the configured servers in `mcp.json`.
+This power works with a **Local Docker** instance or a **Remote SaaS / hosted** instance. It ships no MCP server of its own: the user adds the Penpot server to their **user-level** Kiro MCP config (`~/.kiro/settings/mcp.json`), because a plugin package may not carry placeholders in a URL or embed credentials.
 
 Important facts (from Penpot's official docs & architecture):
 
-- **Dual Server Profiles:**
-  - `penpot-local`: Connects to your local Docker instance (default: `http://penpot.localhost/mcp/stream?userToken=...`).
-  - `penpot-remote`: Connects to Penpot SaaS or remote host (default: `https://design.penpot.app/mcp/stream?userToken=...`).
-  - Identify which instance you are interacting with from the tool name prefix (`penpot-local:execute_code` vs `penpot-remote:execute_code`).
-- Both local and remote MCP require a personal **MCP key** (`userToken`). The key is embedded in the server stream URL.
+- **Server naming:** The name the user gave the server is the tool prefix (`penpot:execute_code` when it is named `penpot`). If the user registered two instances, identify the active one from the prefix and ask when it is unclear.
+- Local and remote MCP both require a personal **MCP key** (`userToken`). The key is embedded in the server stream URL inside the user's own config file, never in this package.
 - MCP always acts on the **currently focused page** in the **active Penpot tab**. Only one tab can own MCP at a time.
 - **Worker Sandbox Isolation:** Code executed inside `execute_code` runs in an isolated Web Worker sandbox where `window` and `location` are `undefined`. Do not attempt to detect domain or environment via `window.location`.
 - **SSRF Protection:** Even on local Docker, `penpot.uploadMediaUrl` is executed by the Penpot backend container, which enforces SSRF protection and rejects private subnets (`localhost`, `127.0.0.1`, `host.docker.internal`). Always send SVGs via `penpot.createShapeFromSvg` and local raster images via `penpotUtils.importImage`!
@@ -83,7 +80,7 @@ If the call throws an error or returns `status: "no_page"`, immediately run the 
 **Agent Action Protocol:**
 1. Direct the user to **Your account → Integrations → MCP Server** in Penpot.
 2. Click **Generate / Regenerate MCP Key**. (Note: this invalidates old keys).
-3. Update the client environment with the new `PENPOT_LOCAL_KEY` or `PENPOT_REMOTE_KEY`.
+3. Have the user replace the `userToken` in the Penpot server URL in `~/.kiro/settings/mcp.json` and save.
 4. Re-run the **Step 0 Healthcheck Probe**.
 
 ### Procedure 4: Target Page Guard (Prevent Mutating Wrong Page)
@@ -109,20 +106,19 @@ Ask the user to:
 4. Copy the **server URL** shown there (it already includes the key as
    `userToken`).
 
-## Step 2: Provide credentials to this power (not via chat)
+## Step 2: Add the server to the user's Kiro config (not via chat)
 
-This power's `mcp.json` supports dual connection profiles:
+This power's `mcp.json` is intentionally empty. If the Penpot tools are not available, have the user:
 
-- **Local Docker (`penpot-local`):**
-  - `PENPOT_LOCAL_HOST` — default: `penpot.localhost` (or custom host:port)
-  - `PENPOT_LOCAL_KEY` — the personal `userToken` from your local instance's **Integrations → MCP Server**
-- **Remote SaaS (`penpot-remote`):**
-  - `PENPOT_REMOTE_DOMAIN` — default: `design.penpot.app` (or custom domain)
-  - `PENPOT_REMOTE_KEY` — the personal `userToken` from **Integrations → MCP Server**
+1. Run **Kiro: Open user MCP config (JSON)** from the Command Palette (`~/.kiro/settings/mcp.json`).
+2. Add the server with the exact URL Penpot shows under **Integrations → MCP Server**:
+   ```json
+   { "mcpServers": { "penpot": { "url": "https://design.penpot.app/mcp/stream?userToken=YOUR_KEY" } } }
+   ```
+   For Local Docker or a self-hosted instance, use that instance's URL.
+3. Save. Kiro reconnects on save.
 
-Kiro prompts for these variables on first activation / use. Do not ask the user to type
-the key into the conversation; it should go into the environment/secret prompt.
-*(Note: Most users only work in one environment at a time—either `penpot-local` or `penpot-remote`. It is normal for the unused profile to remain unconfigured or show as disconnected).*
+Do not ask the user to paste the key into the conversation. The key goes into that file only. Do not suggest `${VAR}` placeholders inside the `url`: Kiro documents variable expansion for `env` and `headers`, not for `url`.
 
 ## Step 3: Connect the plugin to the file
 
@@ -132,7 +128,7 @@ page. Keep that tab active and the plugin connected for the whole session.
 
 ## Step 4: Available tools (Local & Remote)
 
-Both `penpot-local` and `penpot-remote` expose the official Penpot Plugin API tools:
+A connected Penpot server, local or remote, exposes the official Penpot Plugin API tools:
 
 | Tool | Notes |
 | --- | --- |
@@ -141,9 +137,9 @@ Both `penpot-local` and `penpot-remote` expose the official Penpot Plugin API to
 | `penpot_api_info` | Retrieve Plugin API docs for types and members |
 | `export_shape` | Export a shape (`shapeId`, `"selection"`, or `"page"`) as PNG/SVG (returned inline) |
 
-Kiro namespaces these per server profile (e.g. `penpot-local:execute_code` vs `penpot-remote:execute_code`). Select the tool matching the user's active environment.
+Kiro namespaces these by the server's name in the user's config (for example `penpot:execute_code`). Select the tool whose prefix matches the user's active instance.
 
-Both profiles expose the Penpot Plugin API. For reusable read-only diagnostics, use the repository source `node scripts/runtime-helpers.mjs`; skills must call the generated `storage.helpers` API rather than embedding helper bodies.
+For reusable read-only diagnostics, use the repository source `node scripts/runtime-helpers.mjs`; skills must call the generated `storage.helpers` API rather than embedding helper bodies.
 
 ## Guardrails
 
