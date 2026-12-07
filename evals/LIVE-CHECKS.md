@@ -79,6 +79,39 @@ space into two families. The repository's own sample export shows the same
 in the value avoids the split has not been tried. Treat font families containing spaces
 as unreliable until it is.
 
+## Runtime helpers (`runtime-helpers.mjs`)
+
+Installed the generated bootstrap and ran it against a page of known fixtures: two
+boards, rectangles named `button`, `Button`, `PrimaryButton` and `Background`, a
+rectangle with its fill and stroke bound to a token, a low-contrast text, an off-scale
+text, and a flex layout with 5 px gaps. All were removed afterwards.
+
+Install, `healthcheck`, `nextBoardPosition`, `contrastRatio` (21 for black on white,
+1.61 for `#CCCCCC` on white) and both token exporters worked. The exports then went
+through `tokens-to-css.mjs` without changes, giving `:root` and `@theme` output.
+
+**The audit had four defects that the mock-based tests could not see**, because that
+mock returned the root board from `findShapes` and used hyphenated token keys. All four
+are fixed, with tests built on a mock that copies the observed behavior:
+
+| Defect | What Penpot actually does | Fix |
+| --- | --- | --- |
+| A stroke bound to a token was not counted as bound | The binding key is `strokeColor`; the code looked for `stroke-color` and `stroke` | Check `strokeColor` first |
+| `EVAL_LIVE4_Button` and `PrimaryButton` were not treated as interactive | `_` is a word character, so a `\b` match fails | Split camelCase and separators before matching |
+| `auditPage(board)` skipped the board's own fill and flex gaps | `findShapes` returns descendants only, never the root | Include a scoped board explicitly |
+| Auditing the page root audited the root frame | Every read of `penpot.currentPage.root` returns a new object, so `===` is always false | Compare by `id` |
+
+Re-run live after the first three fixes: bound count 2, all three button names flagged
+and `Background` not, a scoped audit of the board reported its fill and both gaps, and
+gap 12 passed on a 4 px grid but failed on an 8 px grid. The fourth fix (identity) was
+confirmed as a cause by a direct probe (`root === root` is `false`, `root.id === root.id`
+is `true`) and by a unit test, and was not re-run through the full live scenario.
+
+Limits of this check: the contrast result depends on the nearest ancestor fill, so
+gradients, images and semi-transparent fills are not modeled; the interactive-name
+match is a heuristic; and an empty page reports `coverage: 100%` next to
+`strictBoundCoverage: 0%`, which reads oddly but is a division guard.
+
 ## Not covered
 
 - **The A/B evaluation.** It needs a fresh Kiro chat per run, with and without the
@@ -86,6 +119,4 @@ as unreliable until it is.
 - `penpot.uploadMediaUrl` (task T09), which needs an approved public HTTPS fixture.
 - `applyToken`, `addInteraction`, `createComponent` / `instance()`, `replaceColor`.
 - `export_shape`, and visual fidelity of anything generated.
-- The `storage.helpers` bundle from `scripts/runtime-helpers.mjs`, which was not
-  executed against real Penpot.
 - Any other Penpot version, and `penpot-local`.

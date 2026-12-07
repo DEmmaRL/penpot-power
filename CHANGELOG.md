@@ -13,6 +13,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `penpotUtils.importImage` concern is settled. No A/B evaluation has been run.
 
 ### Fixed
+- `runtime-helpers.mjs` `auditPage`, found by running it against a real Penpot file:
+  a stroke bound to a token was not counted as bound (Penpot's key is `strokeColor`);
+  names such as `PrimaryButton` or `Button_Primary` were not treated as interactive;
+  auditing one board skipped that board's own fill and flex gaps; and auditing the page
+  root audited the root frame, because Penpot returns a new object on every read so
+  identity comparison never matches. The old mock hid all four. New tests model the
+  observed behavior.
+- `connection-setup`: the advice to add the site to Chrome's "Always keep these sites
+  active" list does nothing when Memory Saver is off, which is how one user hit
+  `no heartbeat for 49s` with both domains listed. The docs now lead with keeping the
+  Penpot tab visible in its own window.
 - `css-to-tokens.mjs --penpot-js`: the generated script failed on a real Penpot file
   because it added tokens alphabetically, so an alias such as `color.brand.hover` was
   added before the `color.brand.primary` it references and Penpot rejected it. Aliases

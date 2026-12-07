@@ -94,6 +94,17 @@ export function installRuntimeHelpers(penpot, penpotUtils, storage) {
     return [];
   }
 
+  // Layer names rarely contain a word surrounded by spaces. Split camelCase and treat
+  // underscores, hyphens, dots and slashes as separators first, otherwise "PrimaryButton"
+  // and "Button_Primary" slip past a plain word-boundary match, because "_" is a word
+  // character.
+  function looksInteractive(name) {
+    const words = String(name || "")
+      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+      .replace(/[_\-./:]+/g, " ");
+    return /\b(button|btn|cta|input|checkbox|radio|toggle|switch)\b/i.test(words);
+  }
+
   function auditPage(targetRoot, options = {}) {
     if (!penpot.currentPage) return { status: "no_page", error: "No Penpot page is focused." };
     const root = targetRoot || penpot.currentPage.root;
@@ -122,7 +133,15 @@ export function installRuntimeHelpers(penpot, penpotUtils, storage) {
       if (c.color) knownColors.set(c.color.toUpperCase(), `library:${c.name}`);
     }
 
-    const allShapes = penpotUtils.findShapes(() => true, root);
+    // findShapes returns the descendants of `root`, never `root` itself. When the caller
+    // scopes the audit to one board, that board's own fill and layout gaps would be
+    // skipped, so include it. The page's root frame is not a design shape and stays out.
+    // Compare by id: Penpot returns a new wrapper object on every property read, so
+    // `penpot.currentPage.root === penpot.currentPage.root` is false.
+    const descendants = penpotUtils.findShapes(() => true, root);
+    const scopedToShape = targetRoot && targetRoot.id !== penpot.currentPage.root.id;
+    const alreadyListed = scopedToShape && descendants.some(shape => shape.id === targetRoot.id);
+    const allShapes = scopedToShape && !alreadyListed ? [targetRoot, ...descendants] : descendants;
     let totalAudited = 0;
     let tokenizedCount = 0;
     let boundTokenCount = 0;
@@ -171,7 +190,9 @@ export function installRuntimeHelpers(penpot, penpotUtils, storage) {
           if (st && st.strokeColor) {
             totalAudited++;
             const hex = st.strokeColor.toUpperCase();
-            const isBound = hasBoundToken(s, "stroke-color") || hasBoundToken(s, "stroke");
+            // Penpot reports the binding under "strokeColor"; the others are older guesses.
+            const isBound =
+              hasBoundToken(s, "strokeColor") || hasBoundToken(s, "stroke-color") || hasBoundToken(s, "stroke");
             if (isBound) boundTokenCount++;
             if (isBound || knownColors.has(hex)) {
               tokenizedCount++;
@@ -231,8 +252,7 @@ export function installRuntimeHelpers(penpot, penpotUtils, storage) {
 
       // 5. Interactive touch target size check (WCAG 2.2 AA >= 24x24)
       const isInteractive =
-        (Array.isArray(s.interactions) && s.interactions.length > 0) ||
-        /\b(button|btn|cta|input|checkbox|radio|toggle|switch|icon-btn)\b/i.test(s.name || "");
+        (Array.isArray(s.interactions) && s.interactions.length > 0) || looksInteractive(s.name);
       if (isInteractive && s.width != null && s.height != null) {
         if (s.width < 24 || s.height < 24) {
           a11yIssues.push({

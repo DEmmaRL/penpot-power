@@ -59,9 +59,12 @@ If the call throws an error or returns `status: "no_page"`, immediately run the 
    > "The Penpot browser tab was suspended by your browser. Please click into your Penpot tab to wake it up."
 2. Wait 2–3 seconds for the WebSocket connection between the in-file plugin and the hosted server to re-establish.
 3. Re-run the **Step 0 Healthcheck Probe**.
-4. **Prevent repeat suspensions:** Instruct the user:
-   - **Pin the tab:** Right-click the Penpot tab → **Pin tab** (keeps browser from unloading it).
-   - **Chrome / Brave / Edge:** Go to `chrome://settings/performance` → under **"Always keep these sites active"** (or Memory Saver exceptions), add `design.penpot.app` (or your self-hosted domain).
+4. **Prevent repeat suspensions:** Instruct the user. The most reliable fix is to keep the tab **visible**:
+   - **Give Penpot its own window** and place it beside the working window, so no other window covers it. Do not minimize it or move it to another desktop. A visible tab is not throttled, even when it is not focused.
+   - **Pin the tab** (right-click → **Pin tab**) as a secondary measure.
+   - **Chrome / Brave / Edge:** `chrome://settings/performance` → **"Always keep these sites active"** only helps when **Memory Saver** is on, because that list exempts a site from being discarded. It does nothing when Memory Saver is off.
+
+   This was observed, not guessed: a user with both domains already in that list and Memory Saver off still got `no heartbeat for 49s`. The likely cause is the browser throttling background timers, which the list does not cover. That cause is a hypothesis; the visible-window fix is what worked in practice.
 
 ### Procedure 2: In-File Plugin Disconnected
 

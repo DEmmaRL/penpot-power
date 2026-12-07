@@ -38,10 +38,12 @@ return {
 ### 1. Tab Suspended ("tab appears suspended", timeout, transport closed)
 1. **Wake up the tab:** Click inside the Penpot browser tab. Wait 2 seconds.
 2. **Re-probe:** Re-run the diagnostic snippet above.
-3. **Prevent background freezing:**
-   - **Chrome / Brave:** Navigate to `chrome://settings/performance`. Look for **"Memory Saver"** → **"Always keep these sites active"** → Add `design.penpot.app` (or your domain).
-   - **Edge:** Navigate to `edge://settings/system`. Look for **"Never put these sites to sleep"** → Add `design.penpot.app`.
-   - **Pin the tab:** Right-click the Penpot tab header → **Pin tab**. Pinned tabs have higher memory priority in modern browsers.
+3. **Prevent background freezing.** Keeping the tab visible is the most reliable measure:
+   - **Give Penpot its own window**, placed beside your working window so nothing covers it. Do not minimize it or send it to another desktop. A visible tab is not throttled even when it is unfocused. (On macOS a window fully covered by another window counts as hidden.)
+   - **Pin the tab:** Right-click the Penpot tab header → **Pin tab**. This helps against discarding but not against throttling.
+   - **Chrome / Brave:** `chrome://settings/performance` → **"Always keep these sites active"** → add your Penpot domain. **This only has an effect while "Memory Saver" is on**, because it exempts a site from being discarded. With Memory Saver off it does nothing.
+   - **Edge:** `edge://settings/system` → **"Never put these sites to sleep"** → add your Penpot domain.
+   - **Energy Saver** (Chrome) also limits background activity and can apply when the battery is low.
 
 ### 2. Plugin Disconnected ("No Penpot plugin instance is connected")
 1. Open your Penpot design file.
