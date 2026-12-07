@@ -24,6 +24,12 @@ of them.
   later as a `TypeError` on the null. Always pass a non-empty string.
 - `text.resize()` resets `growType` to `"fixed"`. Set `text.growType = "auto-width"`
   or `"auto-height"` **after** resizing when you want auto-sizing. *Observed.*
+- `shape.applyToken(token, properties)`: the property list is picky. `['fill']`,
+  `['strokeColor']` and `['fontSize']` worked; `['fontFamilies']` and `['all']` threw
+  "should be a set of strings". Omitting the list worked for every type tried and is the
+  safest form. The key left in `shape.tokens` can differ from the token type: a
+  `fontFamilies` token appears as `fontFamily`, and a `borderRadius` token as four
+  `borderRadius*` corner keys. *Observed on 2.18.3.*
 - `growType` bounds updates and `shape.applyToken(...)` are not immediate. In one
   run an auto-width text shrank from 300 to its 60 px content width within 100 ms;
   in another it was still unchanged at 150 ms. Poll for the expected value rather

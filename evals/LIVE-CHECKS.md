@@ -71,13 +71,44 @@ after their targets, and the unit tests run against a mock that enforces the rul
 | Numeric values | stored as strings (`"16"`), resolved as numbers (`16`) |
 | Missing or unexpected tokens | none |
 
-**Open question, not fixed.** The font family `Atkinson Hyperlegible` was stored as
-`["Atkinson Hyperlegible"]` but its `resolvedValue` came back as
-`[["Atkinson", "Hyperlegible"]]`, which looks like Penpot splitting the name on the
-space into two families. The repository's own sample export shows the same
-`"Atkinson,Hyperlegible"` resolved value, so this is not new. Whether quoting the name
-in the value avoids the split has not been tried. Treat font families containing spaces
-as unreliable until it is.
+**Font families with a space in the name** (resolved in a follow-up run). The family
+`Atkinson Hyperlegible` was stored as `["Atkinson Hyperlegible"]` but its `resolvedValue`
+came back as `[["Atkinson", "Hyperlegible"]]`, which looked like a split into two families.
+Tested five forms of the same name:
+
+| Value sent | `resolvedValue` |
+| --- | --- |
+| `Atkinson Hyperlegible` | `Atkinson`, `Hyperlegible` (split) |
+| `"Atkinson Hyperlegible"` | `Atkinson Hyperlegible` (one family) |
+| `'Atkinson Hyperlegible'` | `Atkinson Hyperlegible` (one family) |
+| `"Atkinson Hyperlegible", sans-serif` | `Atkinson Hyperlegible`, `sans-serif` |
+| `Outfit` (control) | `Outfit` |
+
+Quoting fixes the resolved value, and the quotes are kept in `value` as literal characters.
+**The split has no visible effect here.** A text with the unquoted token applied received
+`fontFamily: "Atkinson Hyperlegible"` (id `gfont-atkinson-hyperlegible`), identical to the
+quoted one. `penpot.fonts.findByName` matched `Atkinson` and `Hyperlegible` alone to the same
+font, so Penpot resolves by partial name. That leaves one untested risk: a family whose first
+word is shared with a different font (for example another font starting with `Noto`) could
+resolve to the wrong one. The importer was left unchanged, because quoting would put literal
+quote characters into `value` and complicate the export round trip for no demonstrated gain.
+
+**Applying tokens and the keys they leave on a shape** (`shape.tokens`):
+
+| Applied | Key left on the shape |
+| --- | --- |
+| color, `['fill']` | `fill` |
+| color, `['strokeColor']` | `strokeColor` |
+| fontSizes | `fontSize` |
+| fontWeights | `fontWeight` |
+| fontFamilies | `fontFamily` (not `fontFamilies`) |
+| opacity | `opacity` |
+| borderRadius | `borderRadiusTopLeft`, `...TopRight`, `...BottomRight`, `...BottomLeft` |
+
+`auditPage` looks for `fill`, `strokeColor` and `fontSize`, which all match. Passing a
+property list failed in two cases: `applyToken(token, ['fontFamilies'])` and
+`applyToken(token, ['all'])` both threw "should be a set of strings", while omitting the
+list worked for every type tried, and `['fill']`, `['strokeColor']`, `['fontSize']` worked.
 
 ## Runtime helpers (`runtime-helpers.mjs`)
 

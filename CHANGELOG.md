@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+- Documentation only: `LIVE-CHECKS.md` resolves the font-family question. A name with a
+  space resolves to two families when unquoted and one when quoted, but the text still
+  receives the right font because Penpot matches by partial name, so the importer is
+  unchanged. It also records which keys `applyToken` leaves in `shape.tokens` and that a
+  property list such as `['fontFamilies']` or `['all']` throws while omitting it works.
 
 ## [0.2.1] - 2026-12-06
 
