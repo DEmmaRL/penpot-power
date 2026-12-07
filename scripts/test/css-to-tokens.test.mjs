@@ -321,3 +321,61 @@ test("tokensToPenpotScript removes stale conflicting tokens and heals existing a
     ["color.link", "color.primary.base", "color.primary.hover"]
   );
 });
+
+// Penpot validates an alias when the token is added and rejects one whose target does
+// not exist yet (observed live on 2.18.3: "invalid-token-value"). A generated script
+// that adds tokens alphabetically therefore fails on "color.brand.hover" referencing
+// "color.brand.primary". This mock reproduces that rule.
+function runScriptAgainstStrictPenpot(code) {
+  const added = [];
+  const set = {
+    name: "Strict",
+    active: true,
+    tokens: [],
+    toggleActive() {},
+    addToken(tok) {
+      const alias = typeof tok.value === "string" && tok.value.match(/^\{([^{}]+)\}$/);
+      if (alias && !this.tokens.some(t => t.name === alias[1])) {
+        throw new Error(`invalid-token-value: ${tok.name} references missing ${alias[1]}`);
+      }
+      added.push(tok.name);
+      this.tokens.push(tok);
+      return tok;
+    }
+  };
+  const penpot = {
+    currentPage: { id: "p", name: "Page" },
+    library: { local: { tokens: { sets: [set], addSet: s => s } } }
+  };
+  return { result: new Function("penpot", code)(penpot), added };
+}
+
+test("generated Penpot script adds an alias only after its target exists", () => {
+  // "hover" sorts before "primary", so alphabetical order would add the alias first.
+  const css = `:root {
+    --color-brand-hover: var(--color-brand-primary);
+    --color-brand-primary: #2563EB;
+    --color-accent-link: var(--color-brand-hover);
+  }`;
+  const { code, tokens } = tokensToPenpotScript(css, { setName: "Strict" });
+
+  const order = tokens.map(t => t.name);
+  assert.ok(order.indexOf("color.brand.primary") < order.indexOf("color.brand.hover"), "target before alias");
+  assert.ok(order.indexOf("color.brand.hover") < order.indexOf("color.accent.link"), "chained aliases in order");
+
+  const { result, added } = runScriptAgainstStrictPenpot(code);
+  assert.equal(result.created, 3);
+  assert.deepEqual(added, order);
+});
+
+test("alias ordering keeps non-alias tokens in their original relative order", () => {
+  const css = `:root {
+    --spacing-lg: 24px;
+    --spacing-md: 16px;
+    --color-b: var(--color-a);
+    --color-a: #111111;
+  }`;
+  const names = tokensToPenpotScript(css).tokens.map(t => t.name);
+  assert.ok(names.indexOf("spacing.lg") < names.indexOf("spacing.md"));
+  assert.ok(names.indexOf("color.a") < names.indexOf("color.b"));
+});

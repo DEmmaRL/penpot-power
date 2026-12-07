@@ -266,6 +266,38 @@ function penpotValueString(token) {
   return str;
 }
 
+function aliasTargetName(value) {
+  const match = typeof value === "string" ? value.match(/^\{([^{}]+)\}$/) : null;
+  return match ? match[1] : null;
+}
+
+/**
+ * Orders tokens so every alias comes after the token it references.
+ *
+ * Penpot validates an alias when the token is added and rejects one whose target does
+ * not exist yet. Tokens arrive sorted by name, so "color.brand.hover" would be added
+ * before the "color.brand.primary" it points at. A depth-first visit places each
+ * target first and otherwise preserves the incoming order. A cycle cannot occur in
+ * validated input, but the visiting guard keeps this from looping if one slips through.
+ */
+function orderByAliasDependency(tokens) {
+  const byName = new Map(tokens.map(token => [token.name, token]));
+  const state = new Map();
+  const ordered = [];
+
+  const visit = token => {
+    if (state.has(token.name)) return;
+    state.set(token.name, "visiting");
+    const target = byName.get(aliasTargetName(token.value));
+    if (target) visit(target);
+    state.set(token.name, "done");
+    ordered.push(token);
+  };
+
+  tokens.forEach(visit);
+  return ordered;
+}
+
 export function tokensToPenpotScript(input, options = {}) {
   const { setName = "Project Tokens", suffix = "base" } = options;
   let tokens;
@@ -282,12 +314,14 @@ export function tokensToPenpotScript(input, options = {}) {
     throw new Error("Input must be a CSS string or valid token JSON object.");
   }
 
-  const payload = tokens.map(t => ({
-    type: t.type === "fontSize" ? "fontSizes" : t.type === "fontFamily" ? "fontFamilies" : t.type === "fontWeight" ? "fontWeights" : t.type,
-    name: t.name,
-    ...(t.originalName ? { originalName: t.originalName } : {}),
-    value: penpotValueString(t)
-  }));
+  const payload = orderByAliasDependency(
+    tokens.map(t => ({
+      type: t.type === "fontSize" ? "fontSizes" : t.type === "fontFamily" ? "fontFamilies" : t.type === "fontWeight" ? "fontWeights" : t.type,
+      name: t.name,
+      ...(t.originalName ? { originalName: t.originalName } : {}),
+      value: penpotValueString(t)
+    }))
+  );
 
   const code = [
     `if (!penpot.currentPage) return { status: "no_page", error: "No Penpot page is focused." };`,
