@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `penpotUtils.importImage` concern is settled. No A/B evaluation has been run.
 
 ### Fixed
+- `css-to-tokens.mjs --penpot-js`: the generated script failed on a real Penpot file
+  because it added tokens alphabetically, so an alias such as `color.brand.hover` was
+  added before the `color.brand.primary` it references and Penpot rejected it. Aliases
+  are now ordered after their targets. Verified live: 29 tokens created, then 29
+  updated on a second run.
+- CI on Windows failed five tests because Windows checked files out with CRLF, which
+  broke the four `examples/` byte comparisons and pushed a 160-character line to 161
+  in the length check. Added `.gitattributes` forcing LF, and the length check now
+  splits on CRLF.
 - `plugin-api-rules.md`: assigning to `width` throws a `TypeError` rather than
   failing silently.
 - `plugin-api-rules.md`: the claim that `fills[0]` cannot be mutated in place was
