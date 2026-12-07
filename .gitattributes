@@ -1,0 +1,10 @@
+# Check out text with LF on every platform, whatever core.autocrlf says.
+#
+# examples/ holds generated outputs that scripts/test/examples-golden.test.mjs
+# compares byte for byte against freshly generated text, and the compilers emit
+# LF. A Windows checkout that rewrote these to CRLF made all four comparisons
+# fail, and added a carriage return to every line that validate-repo.mjs
+# measures against its length limit.
+* text=auto eol=lf
+
+*.png binary

@@ -151,7 +151,9 @@ function sourceFiles(dir) {
 
 for (const dir of SOURCE_DIRS) {
   for (const file of sourceFiles(dir)) {
-    const lines = readFileSync(join(root, file), "utf8").split("\n");
+    // Split on CRLF too, so a checkout that converted line endings does not add a
+    // carriage return to every line and push 160-character lines over the limit.
+    const lines = readFileSync(join(root, file), "utf8").split(/\r?\n/);
     lines.forEach((line, index) => {
       if (line.length <= MAX_LINE_LENGTH) return;
       if (line.trimStart().startsWith("`")) return;
